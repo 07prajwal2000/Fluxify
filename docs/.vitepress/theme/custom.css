@@ -153,17 +153,19 @@ body {
 .vp-doc h1,
 .vp-doc h2 {
 	color: var(--flux-text);
-	letter-spacing: -0.04em;
-	line-height: 0.95;
 }
 
 .vp-doc h1 {
 	font-size: 48px;
 	font-weight: 650;
+	letter-spacing: -0.04em;
+	line-height: 1.05;
 }
 .vp-doc h2 {
-	font-size: 40px;
+	font-size: 26px;
 	font-weight: 600;
+	letter-spacing: -0.025em;
+	line-height: 1.25;
 }
 .vp-doc h3 {
 	letter-spacing: -0.02em;
@@ -253,10 +255,10 @@ body {
 
 @media (max-width: 640px) {
 	.vp-doc h1 {
-		font-size: 40px;
+		font-size: 36px;
 	}
 	.vp-doc h2 {
-		font-size: 32px;
+		font-size: 22px;
 	}
 	.image-lightbox {
 		padding: 16px;
