@@ -4,7 +4,9 @@ name: Release
 # the full suite, then builds and pushes admin, orchestrator and worker and
 # publishes the GitHub release.
 #
-# Three images, one per process a production deployment runs. Kit is not here on
+# Three images, one per process a production deployment runs, each for amd64 and
+# arm64. Each arch builds on its own native runner and is pushed untagged; the
+# tags are added only once every build succeeded. Kit is not here on
 # purpose: it is the single-container evaluation build and ships as a rolling
 # `nightly` from main (nightly.yml).
 on:
@@ -37,16 +39,17 @@ jobs:
     # images no test ever ran against. With the default rule both calls above must
     # have succeeded, and tests.yml fails if any of its jobs was skipped.
     if: github.repository_owner == 'Fluxify-rest'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
     strategy:
-      # One image failing must not leave the other two unpushed and unexplained:
-      # every image is attempted, and the release notes job below waits for all
-      # of them to succeed before anything is announced.
+      # One build failing must not leave the others unexplained: every one is
+      # attempted, though nothing is tagged unless all of them succeed.
       fail-fast: false
       matrix:
+        image: [fluxify-admin, fluxify-orchestrator, fluxify-worker]
+        arch: [amd64, arm64]
         include:
           - image: fluxify-admin
             dockerfile: docker/admin/Dockerfile
@@ -56,6 +59,10 @@ jobs:
           # the graph interpreter it was named against is gone.
           - image: fluxify-worker
             dockerfile: docker/worker-compiled/Dockerfile
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
 
     steps:
       - uses: actions/checkout@v4
@@ -70,15 +77,81 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Resolve image name and tags
+      - name: Resolve image name
         id: image
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+          echo "repo=ghcr.io/$owner/$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "built_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push ${{ matrix.image }} (${{ matrix.arch }})
+        id: build
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          outputs: type=image,name=${{ steps.image.outputs.repo }},push-by-digest=true,name-canonical=true,push=true
+          # The Dockerfiles own their OCI labels; these three are the only
+          # values they cannot know about themselves.
+          build-args: |
+            BUN_VERSION=${{ env.BUN_VERSION }}
+            VERSION=${{ github.ref_name }}
+            VCS_REF=${{ github.sha }}
+            BUILD_DATE=${{ steps.image.outputs.built_at }}
+          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }},mode=max
+
+      - name: Record the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          retention-days: 1
+
+  # Joins each image's two builds under its tags.
+  publish-manifests:
+    needs: build-and-push-release
+    if: github.repository_owner == 'Fluxify-rest'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [fluxify-admin, fluxify-orchestrator, fluxify-worker]
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-${{ matrix.image }}-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag ${{ matrix.image }}
         env:
           TAG: ${{ github.ref_name }}
           IMAGE: ${{ matrix.image }}
         run: |
           set -euo pipefail
           repo="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/$IMAGE"
-          tags="$repo:$TAG"
+          tags=(-t "$repo:$TAG")
           # A pre-release tag never moves `latest`: anything with a hyphen after
           # the version is a pre-release by semver, so an alpha cannot become
           # what an unpinned `docker pull` gets. It moves its own channel tag
@@ -87,38 +160,17 @@ jobs:
           case "$TAG" in
             *-*)
               channel="${TAG#*-}"
-              tags="$tags"$'\n'"$repo:${channel%%.*}"
+              tags+=(-t "$repo:${channel%%.*}")
               ;;
-            *) tags="$tags"$'\n'"$repo:latest" ;;
+            *) tags+=(-t "$repo:latest") ;;
           esac
-          {
-            echo "tags<<EOF"
-            echo "$tags"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-          echo "built_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
-
-      - name: Build and push ${{ matrix.image }}
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: ${{ matrix.dockerfile }}
-          push: true
-          tags: ${{ steps.image.outputs.tags }}
-          # The Dockerfiles own their OCI labels; these three are the only
-          # values they cannot know about themselves.
-          build-args: |
-            BUN_VERSION=${{ env.BUN_VERSION }}
-            VERSION=${{ github.ref_name }}
-            VCS_REF=${{ github.sha }}
-            BUILD_DATE=${{ steps.image.outputs.built_at }}
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+          cd "$RUNNER_TEMP/digests"
+          docker buildx imagetools create "${tags[@]}" $(printf "$repo@sha256:%s " *)
 
   # The GitHub release is published last, and only if all three images pushed:
   # release notes pointing at tags nobody can pull are worse than no notes.
   release:
-    needs: build-and-push-release
+    needs: publish-manifests
     if: success() && github.repository_owner == 'Fluxify-rest'
     runs-on: ubuntu-latest
     permissions:
