@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.mode.outputs.build }}
+      stamp: ${{ steps.ts.outputs.stamp }}
+      iso: ${{ steps.ts.outputs.iso }}
     steps:
       - name: Has main changed since the last nightly?
         id: mode
@@ -46,6 +48,13 @@ jobs:
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
 
+      # Taken once, so both arches carry the same version.
+      - name: Compute nightly timestamp (UTC, YY-MM-DD-HHMM)
+        id: ts
+        run: |
+          echo "stamp=$(date -u +'%y-%m-%d-%H%M')" >> $GITHUB_OUTPUT
+          echo "iso=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_OUTPUT
+
   checks:
     needs: plan
     if: needs.plan.outputs.build == 'true'
@@ -63,10 +72,17 @@ jobs:
     # The default success rule, deliberately: no `always()` and no
     # `!contains(... 'failure')`, which count a SKIPPED job as fine. A deployment
     # runs the whole suite, so every job above must have succeeded.
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
 
     steps:
       - uses: actions/checkout@v4
@@ -81,32 +97,72 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Compute nightly timestamp (UTC, YY-MM-DD-HHMM)
-        id: ts
+      - name: Lowercase Repo Owner
+        id: owner
+        run: echo "owner=$(echo ${{ github.repository_owner }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
+
+      - name: Build and push Kit (${{ matrix.arch }})
+        id: build
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/kit/Dockerfile
+          outputs: type=image,name=ghcr.io/${{ steps.owner.outputs.owner }}/fluxify-kit,push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            BUN_VERSION=${{ env.BUN_VERSION }}
+            VERSION=nightly-${{ needs.plan.outputs.stamp }}
+            VCS_REF=${{ github.sha }}
+            BUILD_DATE=${{ needs.plan.outputs.iso }}
+          cache-from: type=gha,scope=fluxify-kit-${{ matrix.arch }}
+          cache-to: type=gha,scope=fluxify-kit-${{ matrix.arch }},mode=max
+
+      - name: Record the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          echo "stamp=$(date -u +'%y-%m-%d-%H%M')" >> $GITHUB_OUTPUT
-          echo "iso=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-kit-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          retention-days: 1
+
+  # Joins the two builds under the nightly tags, only if both succeeded.
+  publish-manifest:
+    needs: [plan, build-and-push]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-kit-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Lowercase Repo Owner
         id: owner
         run: echo "owner=$(echo ${{ github.repository_owner }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
 
-      - name: Build and push Kit (nightly)
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: docker/kit/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/${{ steps.owner.outputs.owner }}/fluxify-kit:nightly
-            ghcr.io/${{ steps.owner.outputs.owner }}/fluxify-kit:nightly-${{ steps.ts.outputs.stamp }}
-          build-args: |
-            BUN_VERSION=${{ env.BUN_VERSION }}
-            VERSION=nightly-${{ steps.ts.outputs.stamp }}
-            VCS_REF=${{ github.sha }}
-            BUILD_DATE=${{ steps.ts.outputs.iso }}
-          cache-from: type=gha,scope=fluxify-kit
-          cache-to: type=gha,scope=fluxify-kit,mode=max
+      - name: Tag Kit (nightly)
+        env:
+          REPO: ghcr.io/${{ steps.owner.outputs.owner }}/fluxify-kit
+          STAMP: ${{ needs.plan.outputs.stamp }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/digests"
+          docker buildx imagetools create -t "$REPO:nightly" -t "$REPO:nightly-$STAMP" $(printf "$REPO@sha256:%s " *)
 
       # Dated tags older than a week are useless: the repo ships fast. Only
       # versions whose every tag is `nightly-*` go, so the moving `nightly` and
@@ -129,7 +185,7 @@ jobs:
   # One open issue per streak of failed nightlies: the first failure opens it,
   # later ones comment on it, and the next successful build closes it.
   nightly-report:
-    needs: [plan, checks, tests, build-and-push]
+    needs: [plan, checks, tests, build-and-push, publish-manifest]
     if: |
       always() &&
       github.ref == 'refs/heads/main' &&
@@ -147,7 +203,7 @@ jobs:
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-          BUILD: ${{ needs.build-and-push.result }}
+          BUILD: ${{ needs.publish-manifest.result }}
         run: |
           set -euo pipefail
           open=$(gh issue list --repo "$REPO" --label nightly-failed --state open --json number --jq '.[0].number // empty')
