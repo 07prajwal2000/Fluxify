@@ -8,6 +8,7 @@ import {
 	type SpotlightCommand,
 	useSpotlightCommands,
 } from "@/components/canvas/spotlight";
+import { pagePath } from "@/components/canvas/spotlight/href";
 import { IntegrationVariantIcon } from "@/components/integrations/IntegrationVariantIcon";
 import { useTargetSpotlight } from "@/components/versions/useTargetSpotlight";
 import { integrationsQuery, useIntegrationCatalog } from "@/query/integrationsQuery";
@@ -44,6 +45,7 @@ export function ProjectSpotlight({ isOpen, onOpenChange, onSignOut }: ProjectSpo
 			category: "Navigation",
 			keywords: ["goto", "nav", "home", "projects", "back"],
 			icon: <TbHome size={15} />,
+			href: "/",
 			onSelect: () => {
 				close();
 				navigate({ to: "/" });
@@ -72,6 +74,7 @@ export function ProjectSpotlight({ isOpen, onOpenChange, onSignOut }: ProjectSpo
 			category: "Resources",
 			keywords: ["goto", "switch", "project", project.name],
 			icon: <TbSwitchHorizontal size={15} />,
+			href: pagePath("/$projectId/routes", { projectId: project.id }),
 			onSelect: () => {
 				close();
 				navigate({ to: "/$projectId/routes", params: { projectId: project.id } });
@@ -96,6 +99,10 @@ export function ProjectSpotlight({ isOpen, onOpenChange, onSignOut }: ProjectSpo
 					size={15}
 				/>
 			),
+			href: pagePath("/$projectId/integrations/$integrationId", {
+				projectId: projectId ?? "",
+				integrationId: integration.id,
+			}),
 			onSelect: () => {
 				close();
 				navigate({
