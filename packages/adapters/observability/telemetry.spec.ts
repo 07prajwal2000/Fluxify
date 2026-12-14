@@ -33,7 +33,9 @@ describe("OpenTelemetryLogs tracer and meter (#1171)", () => {
 		expect(traces.headers.get("authorization")).toBe("Basic dXNlcjpwYXNz");
 		expect(traces.headers.get("x-tenant")).toBe("acme");
 		expect(traces.headers.get("stream-name")).toBe("traces_p1");
-		expect(traces.body).toContain('"name":"agent"');
+		// protobuf, which carries strings as they are
+		expect(traces.headers.get("content-type")).toBe("application/x-protobuf");
+		expect(traces.body).toContain("agent");
 		expect(traces.body).toContain("gen_ai.request.model");
 	});
 

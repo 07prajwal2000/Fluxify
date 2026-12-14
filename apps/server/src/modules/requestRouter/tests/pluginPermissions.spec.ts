@@ -1,7 +1,10 @@
 import { afterAll, describe, expect, it } from "bun:test";
 import { join } from "node:path";
 import { closeCtxIntegrations, type ModuleBlockRun } from "@fluxify/blocks";
-import { observabilityIntegrationsCache } from "../../../loaders/integrationsLoader";
+import {
+	hydrateIntegrations,
+	observabilityIntegrationsCache,
+} from "../../../loaders/integrationsLoader";
 import { hydrateProjectSettings } from "../../../loaders/projectSettingsLoader";
 import { pluginBlockRefs } from "../pluginLoader";
 import { NO_PERMISSIONS, withGrantedContext } from "../pluginPermissions";
@@ -142,5 +145,39 @@ describe("pluginBlockRefs", () => {
 				permissions,
 			},
 		]);
+	});
+});
+
+describe("an observability integration with no development value (#1194)", () => {
+	const reason = "integration Langfuse has no development value";
+	const granted = { integrations: ["observability"], appconfig: false };
+	const hydrate = (projectId: string, reasons: Record<string, string>) =>
+		hydrateIntegrations(projectId, {}, {}, reasons);
+	afterAll(() => {
+		hydrate("p", {});
+		hydrateProjectSettings("p", {});
+	});
+
+	it("says so to the block that picked it", async () => {
+		hydrate("p", { "o-nodev": reason });
+		const picked = reach((c) => c.telemetry.tracer("o-nodev"));
+		await expect(call(picked, granted)).rejects.toThrow(reason);
+	});
+
+	it("is still just unknown to another project", async () => {
+		hydrate("p", {});
+		hydrate("other", { "o-theirs": reason });
+		const picked = reach((c) => c.telemetry.tracer("o-theirs"));
+		await expect(call(picked, granted)).rejects.toThrow("does not exist");
+		hydrate("other", {});
+	});
+
+	it("never fails telemetry that falls back on the project's destination", async () => {
+		hydrate("p", { "o-nodev": reason });
+		hydrateProjectSettings("p", { "settings.telemetry.tracesConnectionId": "o-nodev" });
+		// the cache read logging does, and the block's default tracer
+		expect(observabilityIntegrationsCache["o-nodev"]).toBeUndefined();
+		const traced = reach(async (c) => typeof (await c.telemetry.tracer()).startSpan);
+		expect(await call(traced)).toEqual({ output: "function" });
 	});
 });

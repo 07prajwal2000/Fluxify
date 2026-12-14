@@ -29,7 +29,10 @@ describe("OpenTelemetryLogs.TestConnection", () => {
 		).toBe(true);
 		// the trailing slash on baseUrl must not produce a double slash
 		expect(calls[0]!.url).toBe("http://collector.test/api/default/v1/traces");
-		expect(calls[0]!.init.body).toBe('{"resourceSpans":[]}');
+		expect(calls[0]!.init.body).toBe("");
+		expect((calls[0]!.init.headers as Record<string, string>)["Content-Type"]).toBe(
+			"application/x-protobuf",
+		);
 	});
 
 	it("defaults to logs", async () => {
@@ -66,5 +69,22 @@ describe("OpenTelemetryLogs.TestConnection", () => {
 		expect(await OpenTelemetryLogs.TestConnection(config, new Map())).toBe(
 			false,
 		);
+	});
+});
+
+describe("an OpenTelemetry integration with no auth (#1194)", () => {
+	const open = { baseUrl: "http://localhost:6006", credentials: { username: "", password: "" } };
+
+	it("resolves, and is probed with no Authorization header", async () => {
+		expect(OpenTelemetryLogs.ExtractConnectionInfo(open, new Map())).not.toBeNull();
+		expect(OpenTelemetryLogs.ExtractConnectionInfo({ ...open, credentials: "" }, new Map())).not.toBeNull();
+		const calls = captureFetch(true);
+		expect(await OpenTelemetryLogs.TestConnection(open, new Map(), "traces")).toBe(true);
+		expect(calls[0]!.init.headers).not.toHaveProperty("Authorization");
+	});
+
+	it("still refuses a cfg: credential with no value", () => {
+		const broken = { ...open, credentials: { username: "cfg:MISSING", password: "" } };
+		expect(OpenTelemetryLogs.ExtractConnectionInfo(broken, new Map())).toBeNull();
 	});
 });

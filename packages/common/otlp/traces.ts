@@ -15,7 +15,8 @@ import { OTLPTraceExporter as OTLPTraceGrpcExporter } from "@opentelemetry/expor
 // handling reports every flush as "Request timed out" (the quirk
 // `tracing/instrumentation.ts` swallows). The JSON transport is the one the
 // metrics exporter uses, and it round-trips against a live collector.
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
+// protobuf, not JSON: OTLP/HTTP's default, and the only format some receivers (Phoenix) take
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { Resource } from "@opentelemetry/resources";
 import {
 	BasicTracerProvider,
