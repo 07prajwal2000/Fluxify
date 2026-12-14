@@ -275,7 +275,7 @@
     },
     "packages/cli": {
       "name": "@fluxify/cli",
-      "version": "2026.12.401",
+      "version": "2026.12.1401",
       "bin": {
         "fluxify-cli": "./bin.ts",
       },
