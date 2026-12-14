@@ -121,6 +121,8 @@ describe("npm", () => {
 	it("skips the release age rule for the one request that asks to", async () => {
 		install();
 		publish(pluginTgz(), 2);
+		// `/npm/resolve` reads the manifest, so it needs a name
+		web.set(JSDELIVR, () => Response.json({ name: "acme/echo" }));
 		const s = await setup();
 		const skip = { spec: SPEC, skipReleaseAge: true };
 		expect((await s.post("/npm", { spec: SPEC, skipReleaseAge: false })).status).toBe(400);
