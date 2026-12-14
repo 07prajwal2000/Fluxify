@@ -11,7 +11,8 @@ mkdirSync(dist, { recursive: true });
 for (const name of readdirSync(dist)) rmSync(join(dist, name), { recursive: true, force: true });
 
 const pkg = await Bun.file(`${root}/package.json`).json();
-// the SDK in the repo is the one the CLI was tested against, so the package asks for exactly it
+// at least the SDK the CLI was tested against. A range, not a pin, so a plugin that needs a newer
+// SDK shares one copy with the CLI, which then knows that SDK's manifest fields
 const sdk = await Bun.file(`${root}/../sdk/package.json`).json();
 
 const built = await Bun.build({
@@ -39,7 +40,7 @@ await Bun.write(
 			repository: pkg.repository,
 			bin: { "fluxify-cli": "./bin.js" },
 			files: ["bin.js"],
-			dependencies: { ...pkg.dependencies, "@fluxify/sdk": sdk.version },
+			dependencies: { ...pkg.dependencies, "@fluxify/sdk": `>=${sdk.version}` },
 			publishConfig: { access: "public" },
 		},
 		null,
