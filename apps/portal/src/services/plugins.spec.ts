@@ -65,7 +65,7 @@ test("environments, approval, scan and removal hit their endpoints", async () =>
 test("the four sources: upload as multipart, npm, the two URL steps, and a folder", async () => {
 	const file = new File(["x"], "slack.tgz");
 	await pluginsService.upload("p1", file);
-	await pluginsService.addNpm("p1", "@acme/slack@1.0.0");
+	await pluginsService.addNpm("p1", { spec: "@acme/slack@1.0.0", skipReleaseAge: false });
 	await pluginsService.requestUrl("p1", "https://cdn.example/p.tgz");
 	await pluginsService.fetchUrl("p1", "req1");
 	await pluginsService.urlRequests("p1");
@@ -77,7 +77,7 @@ test("the four sources: upload as multipart, npm, the two URL steps, and a folde
 	expect((form.get("file") as File).name).toBe("slack.tgz");
 	expect(config).toMatchObject({ headers: { "Content-Type": "multipart/form-data" } });
 	expect(post.mock.calls.slice(1).map((c) => [c[0], c[1]])).toEqual([
-		["/v1/plugins/npm", { spec: "@acme/slack@1.0.0" }],
+		["/v1/plugins/npm", { spec: "@acme/slack@1.0.0", skipReleaseAge: false }],
 		["/v1/plugins/url", { url: "https://cdn.example/p.tgz" }],
 		["/v1/plugins/url/req1/fetch", undefined],
 		["/v1/plugins/fs", { path: "slack" }],

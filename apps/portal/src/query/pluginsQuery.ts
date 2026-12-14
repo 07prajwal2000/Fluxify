@@ -1,5 +1,5 @@
 import { type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type PluginEnvironments, pluginsService } from "@/services/plugins";
+import { type NpmRequest, type PluginEnvironments, pluginsService } from "@/services/plugins";
 
 export const pluginsKey = (projectId: string): QueryKey => ["plugins", projectId];
 
@@ -108,12 +108,16 @@ export const pluginsQuery = {
 	},
 	addNpm: {
 		useMutation: (projectId: string) =>
-			useRegistryMutation(projectId, (spec: string) => pluginsService.addNpm(projectId, spec)),
+			useRegistryMutation(projectId, (request: NpmRequest) =>
+				pluginsService.addNpm(projectId, request),
+			),
 	},
 	/** reads only: what adding `spec` would install */
 	resolveNpm: {
 		useMutation: (projectId: string) =>
-			useMutation({ mutationFn: (spec: string) => pluginsService.resolveNpm(projectId, spec) }),
+			useMutation({
+				mutationFn: (request: NpmRequest) => pluginsService.resolveNpm(projectId, request),
+			}),
 	},
 	installDependencies: {
 		useMutation: (projectId: string) =>

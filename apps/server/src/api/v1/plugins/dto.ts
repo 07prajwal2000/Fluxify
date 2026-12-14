@@ -130,6 +130,8 @@ export const listResponseSchema = z.array(pluginSchema);
 export const npmBodySchema = z.object({
 	/** `name@x.y.z` or `@scope/name@x.y.z`: an exact version, never a range or a tag */
 	spec: z.string().min(1).max(300),
+	/** install even if a release, or a dependency's, is younger than the project's minimum release age */
+	skipReleaseAge: z.boolean().default(false),
 });
 /** one dependency an install adds: npm `name@version`; `from` is the version it upgrades */
 const installStepSchema = z.object({

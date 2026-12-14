@@ -66,8 +66,10 @@ export function registerSourceRoutes(router: HonoServer) {
 		creator,
 		project,
 		validator("json", npmBodySchema, zodErrorCallbackParser),
-		async (ctx) =>
-			ctx.json(await addNpmPlugin(projectOf(ctx), ctx.req.valid("json").spec, caller(ctx))),
+		async (ctx) => {
+			const { spec, skipReleaseAge } = ctx.req.valid("json");
+			return ctx.json(await addNpmPlugin(projectOf(ctx), spec, caller(ctx), skipReleaseAge));
+		},
 	);
 
 	router.post(

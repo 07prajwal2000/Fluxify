@@ -25,14 +25,11 @@ export function registerDependencyRoutes(router: HonoServer) {
 		creator,
 		project,
 		validator("json", npmBodySchema, zodErrorCallbackParser),
-		async (ctx) =>
-			ctx.json(
-				await resolveNpmPlugin(
-					ctx.req.valid("query").projectId,
-					ctx.req.valid("json").spec,
-					caller(ctx),
-				),
-			),
+		async (ctx) => {
+			const { spec, skipReleaseAge } = ctx.req.valid("json");
+			const { projectId } = ctx.req.valid("query");
+			return ctx.json(await resolveNpmPlugin(projectId, spec, caller(ctx), skipReleaseAge));
+		},
 	);
 	for (const p of paths("/dependencies/plan")) {
 		router.get(

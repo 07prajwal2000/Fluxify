@@ -61,19 +61,29 @@ export function releaseAgeProblem(
 	return undefined;
 }
 
-async function registryEntry(name: string, version: string, projectId: string) {
+async function registryEntry(
+	name: string,
+	version: string,
+	projectId: string,
+	skipReleaseAge: boolean,
+) {
 	const doc = await packument(name);
 	const dist = doc.versions?.[version]?.dist;
 	if (!dist?.tarball || !dist.integrity)
 		throw new BadRequestError(`${name}@${version} does not exist on the registry`);
-	const tooYoung = releaseAgeProblem(doc, name, version, projectId);
+	const tooYoung = !skipReleaseAge && releaseAgeProblem(doc, name, version, projectId);
 	if (tooYoung) throw new BadRequestError(tooYoung);
 	return { tarball: dist.tarball, integrity: dist.integrity };
 }
 
 /** fetches, checks and registers `name@version`, nothing else */
-export async function registerNpmVersion(projectId: string, name: string, version: string) {
-	const entry = await registryEntry(name, version, projectId);
+export async function registerNpmVersion(
+	projectId: string,
+	name: string,
+	version: string,
+	skipReleaseAge = false,
+) {
+	const entry = await registryEntry(name, version, projectId, skipReleaseAge);
 	const tarball = await get(entry.tarball);
 	if (!tarball.ok)
 		throw new BadRequestError(`The registry answered ${tarball.status} for the tarball`);

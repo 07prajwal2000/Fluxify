@@ -28,8 +28,11 @@ const resolvable = z.object({
 	dependencies: z.array(pluginDependencySchema).optional(),
 });
 
-/** the registry as the resolver sees it: versions old enough for the project, manifests from jsDelivr */
-function npmRegistry(projectId: string): Registry {
+/**
+ * The registry as the resolver sees it: versions old enough for the project
+ * (every version when the caller skips that rule), manifests from jsDelivr
+ */
+function npmRegistry(projectId: string, skipReleaseAge: boolean): Registry {
 	const docs = new Map<string, Promise<Packument>>();
 	const doc = (name: string) => docs.get(name) ?? docs.set(name, packument(name)).get(name)!;
 	return {
@@ -42,7 +45,7 @@ function npmRegistry(projectId: string): Registry {
 				(v) =>
 					/^\d+\.\d+\.\d+$/.test(v) &&
 					d.versions?.[v]?.dist?.integrity &&
-					!releaseAgeProblem(d, name, v, projectId),
+					(skipReleaseAge || !releaseAgeProblem(d, name, v, projectId)),
 			);
 		},
 		async manifest(name, version) {
@@ -58,6 +61,7 @@ function npmRegistry(projectId: string): Registry {
 export async function planDependencies(
 	projectId: string,
 	manifest: Pick<FluxifyManifest, "name" | "dependencies">,
+	skipReleaseAge = false,
 ): Promise<InstallStep[]> {
 	const installed = (await listPluginRows(projectId)).map((r) => ({
 		plugin: r.name,
@@ -68,7 +72,7 @@ export async function planDependencies(
 		return await resolveDependencies(
 			{ plugin: manifest.name, dependencies: manifest.dependencies ?? [] },
 			installed,
-			npmRegistry(projectId),
+			npmRegistry(projectId, skipReleaseAge),
 		);
 	} catch (error) {
 		if (error instanceof DependencyError)
@@ -80,13 +84,22 @@ export async function planDependencies(
 }
 
 /** registers each step in order; every one is downloaded and checked like a plugin added by hand */
-export async function installDependencies(projectId: string, steps: InstallStep[]) {
-	for (const step of steps)
-		await (await registerNpmVersion(projectId, step.name, step.version)).register();
+export async function installDependencies(
+	projectId: string,
+	steps: InstallStep[],
+	skipReleaseAge = false,
+) {
+	for (const { name, version } of steps)
+		await (await registerNpmVersion(projectId, name, version, skipReleaseAge)).register();
 }
 
 /** what adding `spec` would install: the plugin, and the dependencies it brings */
-export async function resolveNpmPlugin(projectId: string, spec: string, caller: Caller) {
+export async function resolveNpmPlugin(
+	projectId: string,
+	spec: string,
+	caller: Caller,
+	skipReleaseAge = false,
+) {
 	assertCreator(caller, projectId);
 	const { name, version } = parseSpec(spec);
 	const manifest = resolvable.safeParse(await cdnManifest(name, version));
@@ -96,18 +109,23 @@ export async function resolveNpmPlugin(projectId: string, spec: string, caller: 
 		name,
 		plugin: manifest.data.name,
 		version,
-		dependencies: await planDependencies(projectId, manifest.data),
+		dependencies: await planDependencies(projectId, manifest.data, skipReleaseAge),
 	};
 }
 
 /** adds npm `spec`, after the dependencies the project lacks or holds out of range */
-export async function addNpmPlugin(projectId: string, spec: string, caller: Caller) {
+export async function addNpmPlugin(
+	projectId: string,
+	spec: string,
+	caller: Caller,
+	skipReleaseAge = false,
+) {
 	assertCreator(caller, projectId);
 	const { name, version } = parseSpec(spec);
 	await cdnManifest(name, version);
-	const fetched = await registerNpmVersion(projectId, name, version);
-	const steps = await planDependencies(projectId, fetched.manifest);
-	await installDependencies(projectId, steps);
+	const fetched = await registerNpmVersion(projectId, name, version, skipReleaseAge);
+	const steps = await planDependencies(projectId, fetched.manifest, skipReleaseAge);
+	await installDependencies(projectId, steps, skipReleaseAge);
 	return fetched.register();
 }
 

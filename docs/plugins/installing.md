@@ -26,7 +26,15 @@ Limits: 25 MB for the file, 100 MB unpacked, and 2,000 files.
 
 ### npm
 
-Type the package and the exact version. Ranges (`^1.0.0`) and tags (`latest`) are refused, because an approval is for one exact version. If the project has a package release-age rule (Settings → npm Packages), a release younger than that is refused until it is old enough.
+Type the package name and press **Choose version** to pick from its released versions, newest first, each with its publish date. You can also type the version yourself, as in `@acme/fluxify-slack@1.2.0`. Do that if the list cannot be loaded. The list comes from the public npm registry. Ranges (`^1.0.0`) and tags (`latest`) are refused, because an approval is for one exact version.
+
+A release younger than the project's minimum release age (**Settings → npm Packages**, 7 days unless changed) is marked **too new** and is refused until it is old enough.
+
+To install it anyway, tick **Skip the minimum release age**. It applies to that one install, including the plugins it depends on. The project setting stays as it is, your other npm packages are not affected, and the plugin still waits for approval.
+
+::: warning
+A new release has had little time to be checked. A compromised or broken version could be installed. Only skip the wait if you trust the publisher.
+:::
 
 If the plugin needs other plugins that the project does not have, pressing **Add** first lists them, each with the exact version that will be installed. Press **Install** to add them all, or **Back** to change your mind; nothing is installed until you confirm. See [Plugin dependencies](./authoring/dependencies#what-happens-in-a-project).
 

@@ -8,9 +8,10 @@ GlobalRegistrator.register({ url: "http://localhost:5601/" });
 // not `screen`: it stays bound to the document of whichever test file loaded RTL first
 const { act, cleanup, fireEvent, render } = await import("@testing-library/react");
 const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
-const { NpmTab } = await import("./AddPluginTabs");
+const { NpmTab } = await import("./NpmTab");
 const { PluginDependencies } = await import("./PluginDependencies");
 const { pluginsService } = await import("@/services/plugins");
+const { projectPackagesService } = await import("@/services/projectPackages");
 const { plugin } = await import("./fixtures");
 
 const resolveNpm = spyOn(pluginsService, "resolveNpm");
@@ -18,7 +19,10 @@ const addNpm = spyOn(pluginsService, "addNpm");
 const dependencyPlan = spyOn(pluginsService, "dependencyPlan");
 const installDependencies = spyOn(pluginsService, "installDependencies");
 
+spyOn(projectPackagesService, "list").mockResolvedValue({ minReleaseAgeDays: 7 } as never);
+
 const SPEC = "@acme/sales@1.0.0";
+const REQUEST = { spec: SPEC, skipReleaseAge: false };
 const CRM = { name: "@other/crm", plugin: "other/crm", version: "1.2.0" };
 const MAIL = { name: "@other/mail", plugin: "other/mail", version: "2.1.0", from: "2.0.0" };
 const plan = (dependencies: object[]) => ({
@@ -83,7 +87,7 @@ test("lists the plugins an npm install brings along, and installs nothing before
 	resolveNpm.mockResolvedValue(plan([CRM, MAIL]) as never);
 	const onAdded = await typeSpec();
 	await until(() => expect(text()).toContain("needs 2 other plugins"));
-	expect(resolveNpm).toHaveBeenCalledWith("p1", SPEC);
+	expect(resolveNpm).toHaveBeenCalledWith("p1", REQUEST);
 	expect(text()).toContain("@other/crm@1.2.0");
 	expect(text()).toContain("New");
 	expect(text()).toContain("@other/mail@2.1.0");
@@ -92,7 +96,7 @@ test("lists the plugins an npm install brings along, and installs nothing before
 
 	await press("Install");
 	await until(() => expect(onAdded).toHaveBeenCalled());
-	expect(addNpm).toHaveBeenCalledWith("p1", SPEC);
+	expect(addNpm).toHaveBeenCalledWith("p1", REQUEST);
 });
 
 test("Back returns to the form without installing", async () => {
@@ -108,7 +112,7 @@ test("a plugin with nothing to bring along is added at once", async () => {
 	resolveNpm.mockResolvedValue(plan([]) as never);
 	const onAdded = await typeSpec();
 	await until(() => expect(onAdded).toHaveBeenCalled());
-	expect(addNpm).toHaveBeenCalledWith("p1", SPEC);
+	expect(addNpm).toHaveBeenCalledWith("p1", REQUEST);
 });
 
 test("a conflict is shown as the server words it, and nothing is installed", async () => {
