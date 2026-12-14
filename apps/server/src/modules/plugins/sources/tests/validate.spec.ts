@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { ICON_URL_MAX } from "@fluxify/sdk/blocks";
 import { entry, manifest } from "../../tests/fixtures";
-import { MAX_ENTRIES, MAX_UNPACKED_BYTES } from "../limits";
+import { MAX_ENTRIES, MAX_README_BYTES, MAX_UNPACKED_BYTES } from "../limits";
 import { untar } from "../tar";
 import { validatePlugin } from "../validate";
 import { NAME, packageWith, pluginFiles, pluginTgz, rawTgz, VERSION } from "./tarball";
@@ -27,6 +27,27 @@ describe("a valid plugin", () => {
 		const { manifest: m, version } = validatePlugin(unpacked);
 		expect(m.name).toBe(NAME);
 		expect(version).toBe(VERSION);
+	});
+});
+
+describe("the README", () => {
+	it("is read from README.md at the package root", () =>
+		expect(validatePlugin(files({ "README.md": "# Echo\n\nSays it back." })).readme).toBe(
+			"# Echo\n\nSays it back.",
+		));
+	it("is found whatever the case", () =>
+		expect(validatePlugin(files({ "readme.MD": "hello" })).readme).toBe("hello"));
+	it("is null when the package has none", () =>
+		expect(validatePlugin(files()).readme).toBeNull());
+	it("is null when it is blank", () =>
+		expect(validatePlugin(files({ "README.md": "  \n\n" })).readme).toBeNull());
+	it("ignores a README below the root", () =>
+		expect(validatePlugin(files({ "docs/README.md": "nested" })).readme).toBeNull());
+	it("comes through a tarball", async () =>
+		expect(validatePlugin(await untar(pluginTgz({ "README.md": "# Hi" }))).readme).toBe("# Hi"));
+	it("is cut at the size limit instead of refusing the plugin", () => {
+		const { readme } = validatePlugin(files({ "README.md": "a".repeat(MAX_README_BYTES * 2) }));
+		expect(readme).toHaveLength(MAX_README_BYTES);
 	});
 });
 

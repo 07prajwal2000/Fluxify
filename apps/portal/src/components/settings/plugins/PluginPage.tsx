@@ -9,6 +9,7 @@ import { ApprovalDialog } from "./ApprovalDialog";
 import { ApprovalBadge, isUpgrade, StatusBadge, versionLabel } from "./PluginBadges";
 import { PluginDependencies } from "./PluginDependencies";
 import { PluginInstallStatus } from "./PluginInstallStatus";
+import { PluginReadme } from "./PluginReadme";
 import {
 	manifestOf,
 	PluginBlocks,
@@ -31,6 +32,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const TABS = [
+	{ id: "readme", label: "README.md" },
 	{ id: "contents", label: "Contents" },
 	{ id: "permissions", label: "Permissions" },
 	{ id: "package", label: "Package" },
@@ -137,11 +139,16 @@ export function PluginPage({
 				</p>
 			)}
 
-			<Tabs variant="secondary">
+			{/* a plugin without a README has no such tab, and Contents opens (keyed: an upgrade can add or drop it) */}
+			<Tabs
+				key={plugin.hasReadme ? "readme" : "none"}
+				variant="secondary"
+				defaultSelectedKey={plugin.hasReadme ? "readme" : "contents"}
+			>
 				{/* the secondary variant needs an indicator inside each tab */}
 				<Tabs.ListContainer>
 					<Tabs.List aria-label="Plugin details">
-						{TABS.map(({ id, label }) => (
+						{TABS.filter(({ id }) => id !== "readme" || plugin.hasReadme).map(({ id, label }) => (
 							<Tabs.Tab key={id} id={id}>
 								{label}
 								<Tabs.Indicator />
@@ -149,6 +156,11 @@ export function PluginPage({
 						))}
 					</Tabs.List>
 				</Tabs.ListContainer>
+				{plugin.hasReadme && (
+					<Tabs.Panel id="readme" className="pt-4">
+						<PluginReadme projectId={projectId} plugin={plugin} />
+					</Tabs.Panel>
+				)}
 				<Tabs.Panel id="contents" className="flex flex-col gap-6 pt-4">
 					<Section title="Blocks">
 						<PluginBlocks plugin={plugin} />

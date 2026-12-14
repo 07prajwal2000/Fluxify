@@ -30,6 +30,7 @@ export const plugin = (over: Partial<Plugin> = {}): Plugin => ({
 	live: null,
 	devEnabled: true,
 	prodEnabled: false,
+	hasReadme: false,
 	status: "ok",
 	lastError: null,
 	scannedAt: null,

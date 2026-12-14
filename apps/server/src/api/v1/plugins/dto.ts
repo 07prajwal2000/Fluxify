@@ -53,6 +53,8 @@ export const pluginSchema = z.object({
 		.nullable(),
 	devEnabled: z.boolean(),
 	prodEnabled: z.boolean(),
+	/** whether the version has a README.md; the text itself is `get-plugin-readme` */
+	hasReadme: z.boolean(),
 	/**
 	 * Its integration variants (I6), for the approval page: the kind (a plugin's
 	 * own group is namespaced, `acme/crm`), the params that hold an app config
@@ -124,6 +126,8 @@ export const pluginSchema = z.object({
 	createdAt: z.coerce.string(),
 	updatedAt: z.coerce.string(),
 });
+
+export const readmeSchema = z.object({ readme: z.string().nullable() });
 
 export const listResponseSchema = z.array(pluginSchema);
 

@@ -260,6 +260,13 @@
 			"when": 1795292376427,
 			"tag": "0036_backup_git",
 			"breakpoints": true
+		},
+		{
+			"idx": 37,
+			"version": "7",
+			"when": 1795378776427,
+			"tag": "0037_plugin_readme",
+			"breakpoints": true
 		}
 	]
 }

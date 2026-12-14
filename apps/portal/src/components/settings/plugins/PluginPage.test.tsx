@@ -20,6 +20,7 @@ const { plugin } = await import("./fixtures");
 
 const installStatus = spyOn(pluginsService, "installStatus");
 const usage = spyOn(pluginsService, "usage");
+const readme = spyOn(pluginsService, "readme");
 
 async function until<T>(check: () => T, timeout = 2000): Promise<T> {
 	const end = Date.now() + timeout;
@@ -53,6 +54,7 @@ const withTrigger = () =>
 	});
 
 beforeEach(() => {
+	readme.mockReset().mockResolvedValue({ readme: null });
 	installStatus.mockReset().mockResolvedValue({
 		version: "1.0.0",
 		integrity: "sha512-abc",
@@ -102,4 +104,52 @@ test("used by lists the plugin's trigger rows and integrations, not only blocks"
 	expect(view.getByRole("list", { name: "Integrations of the plugin" }).textContent).toContain(
 		"Slack Prod",
 	);
+});
+
+const MALICIOUS = [
+	"# Slack plugin",
+	"<script>window.pwned = 1</script><b>raw html</b>",
+	"![tracker](https://evil.example/pixel.png)",
+	"![local](./logo.png)",
+	"[docs](https://example.com/docs) and [guide](./GUIDE.md) and [x](javascript:alert(1))",
+	":ref[route:abc]{name=Secret}",
+].join("\n\n");
+
+test("a plugin with a README opens on that tab, before Contents", async () => {
+	readme.mockResolvedValue({ readme: MALICIOUS });
+	const view = page(plugin({ hasReadme: true }));
+	const tabs = view.getAllByRole("tab").map((t) => t.textContent);
+	expect(tabs[0]).toBe("README.md");
+	expect(tabs[1]).toBe("Contents");
+	expect(view.getByRole("tab", { name: "README.md" }).getAttribute("aria-selected")).toBe("true");
+	await until(() => expect(view.getByText("Slack plugin")).toBeTruthy());
+});
+
+test("a plugin without a README has no such tab and opens on Contents", () => {
+	const view = page(plugin({ hasReadme: false }));
+	expect(view.queryByRole("tab", { name: "README.md" })).toBeNull();
+	expect(view.getByRole("tab", { name: "Contents" }).getAttribute("aria-selected")).toBe("true");
+	expect(readme).not.toHaveBeenCalled();
+});
+
+test("the README is untrusted: no HTML, no remote image, no relative or script link", async () => {
+	readme.mockResolvedValue({ readme: MALICIOUS });
+	const view = page(plugin({ hasReadme: true }));
+	await until(() => expect(view.getByText("Slack plugin")).toBeTruthy());
+	const html = view.baseElement.innerHTML;
+	expect(view.baseElement.querySelector("script")).toBeNull();
+	expect(html).not.toContain("<b>raw html</b>");
+	expect(view.baseElement.querySelector("img")).toBeNull();
+	// a remote image is a link the reader chooses to open
+	expect(view.getByText("tracker (open image)").closest("a")?.getAttribute("href")).toBe(
+		"https://evil.example/pixel.png",
+	);
+	// relative and script links are text
+	expect(view.getByText("guide").closest("a")).toBeNull();
+	expect(view.getByText("x").closest("a")).toBeNull();
+	expect(view.getByText("docs").closest("a")?.getAttribute("href")).toBe(
+		"https://example.com/docs",
+	);
+	// the AI agent's directive is plain text here
+	expect(html).toContain(":ref[route:abc]");
 });

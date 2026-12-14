@@ -140,6 +140,45 @@ describe("rejecting a pending upgrade", () => {
 	});
 });
 
+describe("a plugin's README", () => {
+	const readmeOf = async (s: Awaited<ReturnType<typeof setup>>) =>
+		(await call(s.as, "GET", s.path("/readme"))).body.readme;
+
+	it("is stored with the version, kept out of the list, and served on its own", async () => {
+		const s = await setup();
+		const { registerPluginVersion } = await service();
+		await registerPluginVersion(s.project, { ...version(s.name, "sha-1"), readme: "# One" });
+		expect(await readmeOf(s)).toBe("# One");
+		const listed = (await call(s.as, "GET", `/plugins/list?projectId=${s.project}`)).body[0];
+		expect(listed).toMatchObject({ hasReadme: true });
+		expect(JSON.stringify(listed)).not.toContain("# One");
+		expect(JSON.stringify((await call(s.as, "GET", s.path())).body)).not.toContain("# One");
+	});
+
+	it("is null, and hasReadme false, for a plugin without one", async () => {
+		const s = await setup();
+		const { registerPluginVersion } = await service();
+		await registerPluginVersion(s.project, version(s.name, "sha-1"));
+		expect(await readmeOf(s)).toBeNull();
+		expect((await call(s.as, "GET", s.path())).body.hasReadme).toBe(false);
+	});
+
+	it("shows the pending upgrade's, and cancelling the upgrade brings back the approved one", async () => {
+		const s = await setup();
+		const { registerPluginVersion, approvePlugin } = await service();
+		await registerPluginVersion(s.project, { ...version(s.name, "sha-1"), readme: "# Old" });
+		await approvePlugin(s.project, s.name, s.caller);
+		await registerPluginVersion(s.project, {
+			...version(s.name, "sha-2"),
+			version: "2026.10.2002",
+			readme: "# New",
+		});
+		expect(await readmeOf(s)).toBe("# New");
+		await call(s.as, "POST", s.path("/reject"));
+		expect(await readmeOf(s)).toBe("# Old");
+	});
+});
+
 describe("a route calling a plugin block", () => {
 	const compile = async (id: string) => (await import("../../compiler/service")).compileRoute(id);
 	const compileLog = async (id: string) =>

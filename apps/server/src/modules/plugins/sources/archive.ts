@@ -41,12 +41,13 @@ export async function registerArchive(
 		throw new BadRequestError(
 			`The file is larger than ${MAX_TARBALL_BYTES / 1024 / 1024} MB; that is the limit`,
 		);
-	const { manifest, version } = validatePlugin(await untar(tgz));
+	const { manifest, version, readme } = validatePlugin(await untar(tgz));
 	const key = pluginObjectKey(projectId, manifest.name, version);
 	await (await pluginObjects()).put(key, tgz);
 	return registerSourced(projectId, {
 		manifest,
 		version,
+		readme,
 		source,
 		location: archiveLocation(key, options.url),
 		integrity: sha256Integrity(tgz),

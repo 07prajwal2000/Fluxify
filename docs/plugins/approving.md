@@ -7,6 +7,8 @@ description: What a creator sees when approving a plugin, what each permission l
 
 A plugin does nothing until a creator approves it. Open **Settings → Plugins**, select the plugin, and press **Review & approve**.
 
+Start with the **README.md** tab, the first on the plugin's page: it is the author's own description of the plugin, for the version you are about to approve. See [the README](./installing#the-readme) for what is and is not shown.
+
 ## What the approval dialog shows
 
 | Section | What it tells you |

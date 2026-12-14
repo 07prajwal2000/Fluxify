@@ -71,10 +71,11 @@ export async function addFsPlugin(projectId: string, path: string, caller: Calle
 	if (!(await subdirectories(base)).includes(path))
 		throw new BadRequestError(`'${path}' is not a directory in the plugins directory`);
 	const files = await readTree(join(base, path));
-	const { manifest, version } = validatePlugin(files);
+	const { manifest, version, readme } = validatePlugin(files);
 	return registerSourced(projectId, {
 		manifest,
 		version,
+		readme,
 		source: "fs",
 		location: path,
 		integrity: hashFiles(files),

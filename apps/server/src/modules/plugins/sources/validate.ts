@@ -4,6 +4,7 @@ import { dependencyProblems, SDK_VERSION } from "@fluxify/sdk/runtime";
 import { z } from "zod";
 import { BadRequestError } from "../../../errors/badRequestError";
 import { inlineManifestIcons } from "./icons";
+import { MAX_README_BYTES } from "./limits";
 import type { PluginFiles } from "./tar";
 
 /**
@@ -12,7 +13,22 @@ import type { PluginFiles } from "./tar";
  * these rules read only `package.json`, `bun.lock`, `fluxify.json` and icons.
  * No plugin code is imported or run here.
  */
-export type ValidPlugin = { manifest: FluxifyManifest; version: string };
+export type ValidPlugin = {
+	manifest: FluxifyManifest;
+	version: string;
+	/** the root README.md, cut to `MAX_README_BYTES`; null when there is none or it is blank */
+	readme: string | null;
+};
+
+/** `README.md` in any case at the package root; npm and `bun pm pack` always include it */
+function readmeOf(files: PluginFiles): string | null {
+	const path = [...files.keys()].find((p) => p.toLowerCase() === "readme.md");
+	if (!path) return null;
+	const bytes = files.get(path)!;
+	// a cut can split a multi-byte character; the decoder turns the stub into U+FFFD
+	const text = new TextDecoder().decode(bytes.subarray(0, MAX_README_BYTES));
+	return text.trim() ? text : null;
+}
 
 const json = (files: PluginFiles, path: string): unknown => {
 	try {
@@ -74,5 +90,5 @@ export function validatePlugin(files: PluginFiles): ValidPlugin {
 		if (!entry.startsWith("dist/") || !files.has(entry))
 			throw new BadRequestError(`${name}: its entry '${entry}' is not in the plugin's dist/`);
 	inlineManifestIcons(files, manifest);
-	return { manifest, version: pkg.version };
+	return { manifest, version: pkg.version, readme: readmeOf(files) };
 }
