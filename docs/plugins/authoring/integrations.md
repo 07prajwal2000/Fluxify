@@ -410,7 +410,7 @@ export default integration({
 The client is shared by every block using the integration. Keep the provider on it and flush it in `close`, which runs when the integration changes or the worker stops.
 
 ::: info
-A variant tagged `traces` or `metrics` can also be chosen in **Settings → Telemetry**. Plugin blocks then send to it by default, but Fluxify's own route traces and metrics are exported only to an Open Telemetry destination.
+A variant tagged `traces` or `metrics` can also be chosen in **Settings → Telemetry**. Plugin blocks then send to it by default. A traces destination also receives Fluxify's own route and workflow traces, through your `tracer()`. Fluxify's own route metrics are exported only to an Open Telemetry destination.
 :::
 
 References: [loki.ts](https://github.com/Fluxify-rest/Fluxify/blob/main/packages/adapters/observability/loki.ts) and [openTelemetryLogs.ts](https://github.com/Fluxify-rest/Fluxify/blob/main/packages/adapters/observability/openTelemetryLogs.ts).

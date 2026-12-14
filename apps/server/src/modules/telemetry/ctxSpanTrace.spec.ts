@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { integrationRegistry } from "@fluxify/adapters/integrations";
 import {
 	BlockTypes,
 	type BlockDTOType,
@@ -7,7 +8,12 @@ import {
 	registerModuleBlock,
 	unregisterBlock,
 } from "@fluxify/blocks";
-import type { TraceRunPayload } from "@fluxify/common/otlp";
+import { createOtlpTracerProvider, type TraceRunPayload } from "@fluxify/common/otlp";
+import { integration } from "@fluxify/sdk/integrations";
+import { toVariantDef } from "@fluxify/sdk/runtime";
+import { hydrateIntegrations, OWNER_KEY } from "../../loaders/integrationsLoader";
+import { hydrateProjectSettings } from "../../loaders/projectSettingsLoader";
+import { exportTraceRun, resetProviders } from "./destinations";
 import { RouteTraceRecorder } from "./routeRecorder";
 
 const PROJECT = "proj-r5";
@@ -125,5 +131,107 @@ describe("late spans", () => {
 		const warned = printed.filter((line) => line.includes("recorded after the trace completed"));
 		expect(warned).toHaveLength(1);
 		expect(warned[0]).toContain("3 span(s)");
+	});
+});
+
+/** a plugin's observability variant: its spans land in `ended`, or `tracer()` throws */
+const ended: { name: string }[] = [];
+function pluginVariant(name: string, broken = false) {
+	const def = integration({
+		name: `acme/o11y/${name}`,
+		label: name,
+		icon: "./icon.svg",
+		group: "observability",
+		variant: name,
+		config: {},
+		connect: () => ({
+			logInfo() {},
+			logWarn() {},
+			logError() {},
+			tracer(scope = "test") {
+				if (broken) throw new Error("tracer is down");
+				const processor = {
+					onStart() {},
+					onEnd: (span: { name: string }) => void ended.push(span),
+					forceFlush: async () => {},
+					shutdown: async () => {},
+				};
+				return createOtlpTracerProvider({
+					url: "http://unused.test",
+					serviceName: "test",
+					processor,
+					randomIds: true,
+				}).getTracer(scope);
+			},
+		}),
+	});
+	integrationRegistry.register(toVariantDef(def), PROJECT);
+}
+pluginVariant("acme-traces");
+pluginVariant("acme-broken", true);
+
+/** makes `config` the project's traces destination */
+function useDestination(config: object) {
+	hydrateIntegrations(PROJECT, {
+		observability: { dest: { group: "observability", ...config, [OWNER_KEY]: PROJECT } },
+	});
+	hydrateProjectSettings(PROJECT, { "settings.telemetry.tracesConnectionId": "dest" });
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+describe("the project's traces destination", () => {
+	it("sends route and built-in block spans through a plugin's tracer (#1173)", async () => {
+		useDestination({ variant: "acme-traces" });
+		ended.length = 0;
+		const { payload } = await recordRun();
+		exportTraceRun(payload);
+		await settle();
+
+		const names = ended.map((span) => span.name);
+		expect(names).toContain("GET /t");
+		for (const type of [BlockTypes.entrypoint, BlockTypes.jsrunner, BlockTypes.response, TOOL])
+			expect(names.some((name) => name.startsWith(type))).toBe(true);
+		expect(ended).toHaveLength(payload.spans.length + 1);
+	});
+
+	it("still sends a built-in destination its spans over OTLP", async () => {
+		const bodies: string[] = [];
+		const collector = Bun.serve({
+			port: 0,
+			async fetch(request) {
+				bodies.push(`${new URL(request.url).pathname} ${await request.text()}`);
+				return Response.json({});
+			},
+		});
+		useDestination({ variant: "Open Telemetry", baseUrl: `http://localhost:${collector.port}` });
+		ended.length = 0;
+		const { payload } = await recordRun();
+		exportTraceRun(payload);
+		await resetProviders(); // flushes the batch
+		await collector.stop(true);
+
+		expect(bodies.join()).toContain("/v1/traces");
+		expect(bodies.join()).toContain("GET /t");
+		expect(ended).toHaveLength(0);
+	});
+
+	it("logs a plugin tracer that throws and does not fail the run", async () => {
+		useDestination({ variant: "acme-broken" });
+		const printed: string[] = [];
+		const write = process.stdout.write;
+		process.stdout.write = ((chunk: string) => {
+			printed.push(String(chunk));
+			return true;
+		}) as typeof process.stdout.write;
+		try {
+			const { result, payload } = await recordRun();
+			expect(() => exportTraceRun(payload)).not.toThrow();
+			await settle();
+			expect(result.output.body).toBe(8);
+		} finally {
+			process.stdout.write = write;
+		}
+		expect(printed.join()).toContain("tracer is down");
 	});
 });

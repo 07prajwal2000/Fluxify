@@ -1,4 +1,5 @@
-import { createObservabilityLogger } from "@fluxify/adapters";
+import { createObservabilityLogger, integrationRegistry } from "@fluxify/adapters";
+import { type Context, withCtxIntegrations } from "@fluxify/blocks";
 import { logger } from "@fluxify/common";
 import {
 	createOtlpMeterProvider,
@@ -9,6 +10,7 @@ import {
 	shutdownTelemetry,
 	type TraceRunPayload,
 } from "@fluxify/common/otlp";
+import type { ObservabilityAdapter } from "@fluxify/sdk/integrations";
 import { observabilityIntegrationsCache, ownsIntegration } from "../../loaders/integrationsLoader";
 import { projectSettingsCache } from "../../loaders/projectSettingsLoader";
 
@@ -33,17 +35,47 @@ import { projectSettingsCache } from "../../loaders/projectSettingsLoader";
  * while the run is in flight.
  */
 export function exportTraceRun(run: TraceRunPayload): void {
+	// telemetry loss, never a failed request
+	const lost = (error: unknown) =>
+		logger.error(`[telemetry] failed to export run ${run.runId}: ${String(error)}`, "TELEMETRY");
 	try {
-		const traces = resolveDestination(run.projectId, "traces");
+		const plugin = pluginTraces(run.projectId);
+		const traces = plugin ? null : resolveDestination(run.projectId, "traces");
 		const metrics = resolveDestination(run.projectId, "metrics");
-		if (traces) {
-			exportRun(tracerFor(traces), run);
-			logBlockErrors(run);
-		}
+		if (traces) exportRun(tracerFor(traces), run);
+		if (plugin) exportThroughPlugin(run, plugin).catch(lost);
+		if (traces || plugin) logBlockErrors(run);
 		if (metrics) recordRun(meterFor(metrics), run);
 	} catch (error) {
-		// telemetry loss, never a failed request
-		logger.error(`[telemetry] failed to export run ${run.runId}: ${String(error)}`, "TELEMETRY");
+		lost(error);
+	}
+}
+
+/** the project's traces destination when it is a plugin's integration (#1173), else null */
+function pluginTraces(projectId: string) {
+	const id = telemetryConnectionId(projectId, "traces");
+	const config = id ? observabilityIntegrationsCache[id] : undefined;
+	if (!ownsIntegration(config, projectId) || !config.variant) return null;
+	// only built-in variants are registered without a project
+	return integrationRegistry.get("observability", config.variant) ? null : { id, config };
+}
+
+/** through the same pooled client a plugin block's `ctx.telemetry.tracer()` gets (#1171) */
+async function exportThroughPlugin(
+	run: TraceRunPayload,
+	{ id, config }: NonNullable<ReturnType<typeof pluginTraces>>,
+) {
+	const open = withCtxIntegrations({ projectId: run.projectId } as Context, () => ({
+		group: "observability",
+		variant: config.variant,
+		config,
+	}));
+	try {
+		const adapter = (await open.ctx.integrations.get(id)) as ObservabilityAdapter;
+		if (!adapter.tracer) throw new Error(`integration '${id}' cannot export traces`);
+		exportRun({ getTracer: (name) => adapter.tracer!(name) }, run);
+	} finally {
+		open.release();
 	}
 }
 

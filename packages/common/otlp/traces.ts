@@ -7,6 +7,7 @@ import {
 	SpanKind,
 	SpanStatusCode,
 	TraceFlags,
+	type TracerProvider,
 	trace,
 } from "@opentelemetry/api";
 import { OTLPTraceExporter as OTLPTraceGrpcExporter } from "@opentelemetry/exporter-trace-otlp-grpc";
@@ -166,7 +167,11 @@ function finish(span: Span, outcome: string, error: string | undefined, at: numb
  * network — the caller acks on that, and waiting for a slow destination would
  * stall the consumer behind it.
  */
-export function exportRun(provider: BasicTracerProvider, run: TraceRunPayload): void {
+export function exportRun(
+	/** a plugin's tracer ignores the staged ids and draws its own */
+	provider: TracerProvider,
+	run: TraceRunPayload,
+): void {
 	const isWorkflow = Boolean(run.workflowId);
 	const tracer = provider.getTracer(isWorkflow ? "fluxify-workflow" : "fluxify-route");
 
