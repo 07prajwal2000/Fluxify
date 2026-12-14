@@ -1,7 +1,8 @@
 import { CloseButton, cn, Modal, toast } from "@fluxify/components";
 import { useState } from "react";
 import type { Plugin } from "@/services/plugins";
-import { FolderTab, NpmTab, UploadTab, UrlTab } from "./AddPluginTabs";
+import { FolderTab, UploadTab, UrlTab } from "./AddPluginTabs";
+import { NpmTab } from "./NpmTab";
 
 const TABS = [
 	{ id: "upload", label: "Upload", Tab: UploadTab },

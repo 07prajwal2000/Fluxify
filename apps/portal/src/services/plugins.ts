@@ -27,6 +27,8 @@ export type PluginEnvironments = { dev: boolean; prod: boolean };
 export type PluginDependencyPlan = z.infer<typeof dependencyPlanSchema>;
 export type InstallStep = PluginDependencyPlan["dependencies"][number];
 export type NpmInstallPlan = z.infer<typeof npmResolveSchema>;
+/** `spec` is `name@x.y.z`; `skipReleaseAge` applies to this request only */
+export type NpmRequest = { spec: string; skipReleaseAge: boolean };
 
 const base = "/v1/plugins";
 const scoped = (projectId: string) => ({ params: { projectId } });
@@ -81,12 +83,12 @@ export const pluginsService = {
 		).data;
 	},
 	/** `name@x.y.z`: an exact version */
-	async addNpm(projectId: string, spec: string): Promise<Plugin> {
-		return (await httpClient.post(`${base}/npm`, { spec }, scoped(projectId))).data;
+	async addNpm(projectId: string, request: NpmRequest): Promise<Plugin> {
+		return (await httpClient.post(`${base}/npm`, request, scoped(projectId))).data;
 	},
 	/** what adding `spec` would install, dependencies included; installs nothing */
-	async resolveNpm(projectId: string, spec: string): Promise<NpmInstallPlan> {
-		return (await httpClient.post(`${base}/npm/resolve`, { spec }, scoped(projectId))).data;
+	async resolveNpm(projectId: string, request: NpmRequest): Promise<NpmInstallPlan> {
+		return (await httpClient.post(`${base}/npm/resolve`, request, scoped(projectId))).data;
 	},
 	/** the dependencies an added plugin still lacks, and the versions installing them would add */
 	async dependencyPlan(projectId: string, name: string): Promise<PluginDependencyPlan> {

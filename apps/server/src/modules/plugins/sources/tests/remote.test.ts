@@ -118,6 +118,20 @@ describe("npm", () => {
 		expect((await s.post("/npm", { spec: SPEC })).status).toBe(200);
 	});
 
+	it("skips the release age rule for the one request that asks to", async () => {
+		install();
+		publish(pluginTgz(), 2);
+		// `/npm/resolve` reads the manifest, so it needs a name
+		web.set(JSDELIVR, () => Response.json({ name: "acme/echo" }));
+		const s = await setup();
+		const skip = { spec: SPEC, skipReleaseAge: true };
+		expect((await s.post("/npm", { spec: SPEC, skipReleaseAge: false })).status).toBe(400);
+		expect((await s.post("/npm/resolve", skip)).status).toBe(200);
+		expect((await s.post("/npm", skip)).status).toBe(200);
+		// nothing about the project changed: the next request is held to the rule again
+		expect((await s.post("/npm", { spec: SPEC })).status).toBe(400);
+	});
+
 	it("refuses a version the registry does not have", async () => {
 		install();
 		publish();
