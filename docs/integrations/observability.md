@@ -16,11 +16,11 @@ Push logs to a Grafana Loki instance.
     - **Username/Password**: Authenticated access (optional).
 
 ### OpenTelemetry Logs (OTLP)
-Send logs to any OpenTelemetry-compatible observability backend via the OTLP HTTP JSON standard.
+Send telemetry to any OpenTelemetry-compatible observability backend over OTLP. Over HTTP, logs and metrics are sent as JSON and traces as protobuf.
 
 - **Configuration**:
     - **Base URL**: The OTLP Logs endpoint of your provider.
-    - **Credentials/Base64 Value**: Basic Auth credentials (or API Keys) for your provider.
+    - **Credentials/Base64 Value**: Basic Auth credentials (or API Keys) for your provider. Leave the username and password empty if it needs no authentication.
 
 #### Examples
 

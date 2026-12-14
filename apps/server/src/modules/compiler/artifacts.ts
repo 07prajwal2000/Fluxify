@@ -199,8 +199,14 @@ export type ProjectConfigPayload = {
 	 * What this environment has no value for (#733); only ever set on the
 	 * development config. A worker fails at use, naming it, instead of running
 	 * on `undefined`. `integrations` maps an id to the reason.
+	 * `observability` does too, for integrations only a block that picks one
+	 * reports: telemetry and logging fall back without them.
 	 */
-	missingValues?: { integrations: Record<string, string>; appConfig: string[] };
+	missingValues?: {
+		integrations: Record<string, string>;
+		appConfig: string[];
+		observability?: Record<string, string>;
+	};
 	/**
 	 * sha256 (hex) of the project's development access token (#734). Only ever
 	 * set on the development config, so a production worker has nothing to match

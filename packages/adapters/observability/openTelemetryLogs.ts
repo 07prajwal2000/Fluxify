@@ -1,9 +1,4 @@
-import {
-	createOtlpLoggerProvider,
-	type Logger,
-	type LoggerProvider,
-	logger,
-} from "@fluxify/common";
+import { createOtlpLoggerProvider, type Logger, type LoggerProvider } from "@fluxify/common";
 import type { AbstractLogger } from "@fluxify/lib";
 import type { ObservabilityAdapter } from "@fluxify/sdk/integrations";
 import z from "zod";
@@ -42,7 +37,8 @@ export type OtlpSignal = "logs" | "traces" | "metrics";
 /** An empty batch per signal — accepted and stored by nothing. */
 const EMPTY_OTLP_BODY: Record<OtlpSignal, string> = {
 	logs: '{"resourceLogs":[]}',
-	traces: '{"resourceSpans":[]}',
+	// traces are exported as protobuf, where an empty request is no bytes
+	traces: "",
 	metrics: '{"resourceMetrics":[]}',
 };
 
@@ -152,7 +148,7 @@ export class OpenTelemetryLogs implements ObservabilityAdapter, AbstractLogger {
 		let credentialsString = "";
 		if (settings.encodedBasicAuth) {
 			credentialsString = settings.encodedBasicAuth;
-		} else if (settings.credentials?.username && settings.credentials?.password) {
+		} else if (settings.credentials?.username || settings.credentials?.password) {
 			credentialsString = btoa(`${settings.credentials.username}:${settings.credentials.password}`);
 		}
 
@@ -165,7 +161,8 @@ export class OpenTelemetryLogs implements ObservabilityAdapter, AbstractLogger {
 		// adapter depends on
 		const headers = {
 			...(settings.headers ?? {}),
-			Authorization: `Basic ${credentialsString}`,
+			// no auth leaves the user's own Authorization header alone
+			...(credentialsString && { Authorization: `Basic ${credentialsString}` }),
 			"stream-name": `logs_${settings.projectId}`,
 		};
 
@@ -211,7 +208,7 @@ export class OpenTelemetryLogs implements ObservabilityAdapter, AbstractLogger {
 		}
 		const headers = {
 			...OpenTelemetryLogs.getHeaders(extracted),
-			"Content-Type": "application/json",
+			"Content-Type": signal === "traces" ? "application/x-protobuf" : "application/json",
 		};
 		const url = `${extracted.baseUrl.replace(/\/$/, "")}/v1/${signal}`;
 		try {
@@ -256,14 +253,15 @@ export class OpenTelemetryLogs implements ObservabilityAdapter, AbstractLogger {
 			const password = credentials.password.startsWith("cfg:")
 				? OpenTelemetryLogs.getConfig(appConfig, credentials.password.slice(4))
 				: credentials.password;
-			if (!username || !password) return null;
+			// an empty field is no auth, as a local collector wants; a `cfg:` key with no value is broken
+			if ((credentials.username && !username) || (credentials.password && !password)) return null;
 			credentials.password = password;
 			credentials.username = username;
 		} else {
 			const encodedBasicAuth = credentials.startsWith("cfg:")
 				? OpenTelemetryLogs.getConfig(appConfig, credentials.slice(4))
 				: credentials;
-			if (!encodedBasicAuth) return null;
+			if (credentials && !encodedBasicAuth) return null;
 			credentials = encodedBasicAuth;
 		}
 
@@ -291,8 +289,7 @@ export class OpenTelemetryLogs implements ObservabilityAdapter, AbstractLogger {
 				Authorization: `Basic ${settings.encodedBasicAuth}`,
 			};
 		}
-		if (!settings.credentials || !settings.credentials.username || !settings.credentials.password) {
-			logger.error("Credentials not found", "opentelemetry");
+		if (!settings.credentials?.username && !settings.credentials?.password) {
 			// no auth is a valid setup when the ingestor keys on a custom header
 			return extra;
 		}

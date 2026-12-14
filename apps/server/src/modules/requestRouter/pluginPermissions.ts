@@ -4,9 +4,14 @@ import {
 	type ModuleBlockRun,
 	withCtxIntegrations,
 } from "@fluxify/blocks";
+import { MissingEnvValueError } from "@fluxify/common";
 import { createTelemetry, grantContext } from "@fluxify/sdk/runtime";
 import type { PluginPermissions } from "../../db/schema";
-import { findIntegrationConfig, ownsIntegration } from "../../loaders/integrationsLoader";
+import {
+	findIntegrationConfig,
+	ownsIntegration,
+	unpickableReason,
+} from "../../loaders/integrationsLoader";
 import { telemetryConnectionId } from "../telemetry/destinations";
 
 export const NO_PERMISSIONS: PluginPermissions = { integrations: [], appconfig: false };
@@ -18,7 +23,11 @@ export const NO_PERMISSIONS: PluginPermissions = { integrations: [], appconfig: 
  */
 export function integrationFor(projectId: string, id: string): IntegrationFound | undefined {
 	const config = findIntegrationConfig(id);
-	if (!ownsIntegration(config, projectId) || !config.group) return undefined;
+	if (!ownsIntegration(config, projectId) || !config.group) {
+		const reason = unpickableReason(projectId, id);
+		if (reason) throw new MissingEnvValueError(reason);
+		return undefined;
+	}
 	return { group: config.group, variant: config.variant, config };
 }
 

@@ -55,6 +55,8 @@ export async function buildProjectConfig(
 		pluginIntegrations: {},
 	};
 	const missingIntegrations: Record<string, string> = {};
+	// apart from the above: reading one of these must not throw, see `unpickableReason`
+	const missingObservability: Record<string, string> = {};
 	// from the rows, not this replica's watch: an approval on another replica may not have arrived yet
 	await syncProjectPluginVariants(projectId);
 
@@ -84,9 +86,10 @@ export async function buildProjectConfig(
 		if (!integrationRegistry.get(row.group!, row.variant ?? "", row.projectId ?? undefined)) {
 			const reason = `${row.name}: ${new UnknownIntegrationVariantError(row.group!, row.variant ?? "").message}`;
 			// as with a missing value: telemetry falls back to the console, anything else fails at use
-			if (row.group === integrationsGroupSchema.enum.observability)
+			if (row.group === integrationsGroupSchema.enum.observability) {
 				logger.warn(`[compiler] ${reason}`, "COMPILER");
-			else missingIntegrations[row.id] = reason;
+				missingObservability[row.id] = reason;
+			} else missingIntegrations[row.id] = reason;
 			continue;
 		}
 		const stored = configForEnv(row, env);
@@ -98,6 +101,7 @@ export async function buildProjectConfig(
 					`[compiler] ${missingIntegrationMessage(row.name)}, so logs go to the console`,
 					"COMPILER",
 				);
+				missingObservability[row.id] = missingIntegrationMessage(row.name);
 				continue;
 			}
 			missingIntegrations[row.id] = missingIntegrationMessage(row.name);
@@ -115,6 +119,9 @@ export async function buildProjectConfig(
 			env,
 		);
 		if (resolved) groups[field][row.id] = resolved;
+		else if (row.group === integrationsGroupSchema.enum.observability)
+			missingObservability[row.id] =
+				`integration ${row.name}: its URL or credentials cannot be read`;
 	}
 
 	const payload: ProjectConfigPayload = {
@@ -122,8 +129,13 @@ export async function buildProjectConfig(
 		...groups,
 		projectSettings: (projectSettingsCache[projectId] ?? {}) as Record<string, string>,
 	};
-	if (missingKeys.size || Object.keys(missingIntegrations).length) {
-		payload.missingValues = { integrations: missingIntegrations, appConfig: [...missingKeys] };
+	const unpickable = Object.keys(missingObservability).length;
+	if (missingKeys.size || Object.keys(missingIntegrations).length || unpickable) {
+		payload.missingValues = {
+			integrations: missingIntegrations,
+			appConfig: [...missingKeys],
+			...(unpickable && { observability: missingObservability }),
+		};
 	}
 	// development only: production has no hash, so it refuses every token (#734)
 	if (env === "development") payload.devTokenHash = await getDevTokenHash(projectId);

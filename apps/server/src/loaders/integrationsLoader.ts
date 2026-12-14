@@ -84,6 +84,19 @@ export function scopeToProject<T>(cache: Record<string, T>, projectId: string): 
 const missingValues = new Map<string, { projectId: string; message: string }>();
 
 /**
+ * Observability integrations this environment left out. Kept apart from
+ * `missingValues`: the project's telemetry and logging read the cache and fall
+ * back without them, so only a block that picked one gets the reason.
+ */
+const unpickable = new Map<string, { projectId: string; message: string }>();
+
+/** why `projectId`'s picked integration `id` was left out, when it was */
+export function unpickableReason(projectId: string, id: string) {
+	const entry = unpickable.get(id);
+	return entry?.projectId === projectId ? entry.message : undefined;
+}
+
+/**
  * A cache whose lookup of a missing integration throws the reason. One place
  * covers every reader — each factory, the trigger runtime, telemetry — where a
  * check in each would miss the next one added. Only the `get` is trapped: the
@@ -133,11 +146,10 @@ export function hydrateIntegrations(
 		plugin?: Record<string, any>;
 	},
 	missing: Record<string, string> = {},
+	observability: Record<string, string> = {},
 ) {
-	for (const [id, entry] of missingValues) {
-		if (entry.projectId === projectId) missingValues.delete(id);
-	}
-	for (const id in missing) missingValues.set(id, { projectId, message: missing[id]! });
+	replaceReasons(missingValues, projectId, missing);
+	replaceReasons(unpickable, projectId, observability);
 
 	if (caches.db) dbIntegrationsCache = guarded(merge(dbIntegrationsCache, caches.db, projectId));
 	if (caches.kv) kvIntegrationsCache = guarded(merge(kvIntegrationsCache, caches.kv, projectId));
@@ -150,6 +162,17 @@ export function hydrateIntegrations(
 		queueIntegrationsCache = guarded(merge(queueIntegrationsCache, caches.queue, projectId));
 	if (caches.plugin)
 		pluginIntegrationsCache = guarded(merge(pluginIntegrationsCache, caches.plugin, projectId));
+}
+
+function replaceReasons(
+	reasons: typeof missingValues,
+	projectId: string,
+	incoming: Record<string, string>,
+) {
+	for (const [id, entry] of reasons) {
+		if (entry.projectId === projectId) reasons.delete(id);
+	}
+	for (const id in incoming) reasons.set(id, { projectId, message: incoming[id]! });
 }
 
 /** drop what this project used to own, then take what it owns now */

@@ -550,6 +550,7 @@ function applyProjectConfig(artifact: UnsealedProjectConfig) {
 			plugin: payload.pluginIntegrations,
 		},
 		payload.missingValues?.integrations,
+		payload.missingValues?.observability,
 	);
 	// The hydrated cache is the runtime's complete view. Swapping here makes
 	// changed credentials available to new requests before old clients drain.
