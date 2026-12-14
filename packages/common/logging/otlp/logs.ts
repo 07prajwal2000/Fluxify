@@ -1,5 +1,6 @@
 import { logs } from "@opentelemetry/api-logs";
-import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
+import { OTLPLogExporter as OTLPLogJsonExporter } from "@opentelemetry/exporter-logs-otlp-http";
+import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-proto";
 import { Resource } from "@opentelemetry/resources";
 import { BatchLogRecordProcessor, LoggerProvider } from "@opentelemetry/sdk-logs";
 import { grpcExporterOptions, type OtlpTransport } from "../../otlp/grpc";
@@ -26,9 +27,11 @@ export function createOtlpLoggerProvider({
 			? new (
 					require("@opentelemetry/exporter-logs-otlp-grpc") as typeof import("@opentelemetry/exporter-logs-otlp-grpc")
 				).OTLPLogExporter(grpcExporterOptions(url, headers, transport))
-			: new OTLPLogExporter({
+			: new (transport.format === "json" ? OTLPLogJsonExporter : OTLPLogExporter)({
 					url,
 					headers,
+					// as for traces: Bun reports a kept-alive proto flush as timed out
+					keepAlive: false,
 				});
 
 	// 2. Setup the LoggerProvider using SDK 1.x factory methods

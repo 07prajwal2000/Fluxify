@@ -196,11 +196,10 @@ export const integrationsModule: BackupModule<Section> = {
 			if (besideSource && row !== raw) warn(`MCP server "${row.name}" needs signing in again.`);
 			const matched = match(row.name);
 			if (matched) {
-				// a rollback keeps today's credentials, unless asked for the backup's
-				await tx
-					.update(integrationsEntity)
-					.set(restoreSecrets ? row : { tags: row.tags })
-					.where(eq(integrationsEntity.id, matched));
+				// a rollback keeps today's config, unless asked for the backup's, and the
+				// tags follow whichever config stays (#1195)
+				if (restoreSecrets)
+					await tx.update(integrationsEntity).set(row).where(eq(integrationsEntity.id, matched));
 				ids.set("integrations", row.name, matched);
 				continue;
 			}

@@ -46,7 +46,12 @@ export default async function handleRequest(
 				...body,
 				// a normal update never wipes the OAuth connection; only Connect, refresh and Disconnect write it
 				...(integration.group === "mcp" ? sanitizeMcpOAuth(integration, body) : {}),
-				tags: integrationRegistry.tags(integration.group!, integration.variant!, projectId),
+				tags: integrationRegistry.tags(
+					integration.group!,
+					integration.variant!,
+					projectId,
+					body.config,
+				),
 			},
 			tx,
 		);

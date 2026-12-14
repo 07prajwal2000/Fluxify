@@ -11,11 +11,8 @@ import {
 	trace,
 } from "@opentelemetry/api";
 import { OTLPTraceExporter as OTLPTraceGrpcExporter } from "@opentelemetry/exporter-trace-otlp-grpc";
-// http/JSON, not the proto exporter: under Bun the proto transport's keep-alive
-// handling reports every flush as "Request timed out" (the quirk
-// `tracing/instrumentation.ts` swallows). The JSON transport is the one the
-// metrics exporter uses, and it round-trips against a live collector.
-// protobuf, not JSON: OTLP/HTTP's default, and the only format some receivers (Phoenix) take
+import { OTLPTraceExporter as OTLPTraceJsonExporter } from "@opentelemetry/exporter-trace-otlp-http";
+// protobuf by default: OTLP/HTTP's default, and the only format some receivers (Phoenix) take
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { Resource } from "@opentelemetry/resources";
 import {
@@ -97,7 +94,7 @@ export function createOtlpTracerProvider({
 				new BatchSpanProcessor(
 					transport.protocol === "grpc"
 						? new OTLPTraceGrpcExporter(grpcExporterOptions(url, headers, transport))
-						: new OTLPTraceExporter({
+						: new (transport.format === "json" ? OTLPTraceJsonExporter : OTLPTraceExporter)({
 								url: `${url.replace(/\/$/, "")}/v1/traces`,
 								headers: headers ?? {},
 								keepAlive: false,

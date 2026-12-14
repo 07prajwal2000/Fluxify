@@ -169,6 +169,7 @@ export function resolveDestination(projectId: string, signal: TelemetrySignal): 
 		headers,
 		transport: {
 			protocol: config.protocol,
+			format: config.format,
 			tlsMode: config.tlsMode,
 			caCert: config.caCert,
 			clientCert: config.clientCert,
@@ -196,7 +197,8 @@ const tracers = new Map<string, TracerProvider>();
 const meters = new Map<string, MeterProvider>();
 
 function cacheKey(destination: Destination) {
-	return `${destination.integrationId}|${destination.transport.protocol ?? "http"}|${destination.baseUrl}`;
+	const { protocol = "http", format = "protobuf" } = destination.transport;
+	return `${destination.integrationId}|${protocol}|${format}|${destination.baseUrl}`;
 }
 
 function evict<T extends { shutdown(): Promise<unknown> }>(cache: Map<string, T>) {

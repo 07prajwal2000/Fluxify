@@ -120,6 +120,15 @@ describe("IntegrationRegistry", () => {
 		expect(registry.tags("observability", "Open Telemetry Logs")).toEqual(["logs", "metrics", "traces"]);
 	});
 
+	it("tags an OpenTelemetry integration with only the signals its config has on (#1195)", () => {
+		const registry = fresh();
+		const tags = (config?: unknown) => registry.tags("observability", "Open Telemetry", undefined, config);
+		expect(tags({})).toEqual(["logs", "metrics", "traces"]);
+		expect(tags({ signals: ["traces"] })).toEqual(["traces"]);
+		expect(tags({ signals: ["logs", "metrics"] })).toEqual(["logs", "metrics"]);
+		expect(registry.tags("kv", "Redis", undefined, { signals: [] })).toEqual(["redis", "kv", "redis-compatible"]);
+	});
+
 	it("gives every built-in database variant the hooks DbFactory needs", () => {
 		for (const def of fresh().variants("database")) {
 			expect(typeof def.connect).toBe("function");

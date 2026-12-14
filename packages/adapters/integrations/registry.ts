@@ -6,6 +6,7 @@ import {
 	isIntegrationGroupName,
 	UnknownIntegrationVariantError,
 } from "@fluxify/sdk/integrations";
+import { OTLP_SIGNALS } from "./schemas";
 
 const keyOf = (group: string, variant: string) => `${group}\u0000${variant}`;
 
@@ -137,8 +138,14 @@ export class IntegrationRegistry {
 		return this.require(group, variant, projectId).configSchema.safeParse(config);
 	}
 
-	tags(group: string, variant: string, projectId?: string): string[] {
-		return [...(this.get(group, variant, projectId)?.tags ?? [])];
+	/** `config` is the saved one: an OTLP integration keeps only the signals it has on (#1195) */
+	tags(group: string, variant: string, projectId?: string, config?: unknown): string[] {
+		const tags = [...(this.get(group, variant, projectId)?.tags ?? [])];
+		const signals = (config as { signals?: string[] } | null | undefined)?.signals;
+		if (group !== "observability" || !Array.isArray(signals)) return tags;
+		return tags.filter(
+			(tag) => !(OTLP_SIGNALS as readonly string[]).includes(tag) || signals.includes(tag),
+		);
 	}
 
 	/** the shared scope, then the project's own: the shared one wins a name both hold */

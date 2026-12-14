@@ -10,7 +10,7 @@ import { getIntegrationById } from "./repository";
 
 export default async function handleRequest(
 	params: z.infer<typeof requestRouteSchema>,
-	signal: OtlpSignal = "logs",
+	signal?: OtlpSignal,
 	/** development unless the caller is the portal's "Test production credentials" */
 	env: FluxifyEnv = ADMIN_CONNECTION_ENV,
 	/** the caller hung up or pressed Cancel */

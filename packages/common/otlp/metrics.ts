@@ -1,6 +1,7 @@
 import type { Counter, Histogram } from "@opentelemetry/api";
 import { OTLPMetricExporter as OTLPMetricGrpcExporter } from "@opentelemetry/exporter-metrics-otlp-grpc";
-import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
+import { OTLPMetricExporter as OTLPMetricJsonExporter } from "@opentelemetry/exporter-metrics-otlp-http";
+import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-proto";
 import { Resource } from "@opentelemetry/resources";
 import {
 	MeterProvider,
@@ -57,9 +58,11 @@ export function createOtlpMeterProvider({
 					exporter:
 						transport.protocol === "grpc"
 							? new OTLPMetricGrpcExporter(grpcExporterOptions(url, headers, transport))
-							: new OTLPMetricExporter({
+							: new (transport.format === "json" ? OTLPMetricJsonExporter : OTLPMetricExporter)({
 									url: `${url.replace(/\/$/, "")}/v1/metrics`,
 									headers: headers ?? {},
+									// as for traces: Bun reports a kept-alive proto flush as timed out
+									keepAlive: false,
 								}),
 					exportIntervalMillis,
 				}),
