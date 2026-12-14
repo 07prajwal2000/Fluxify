@@ -14,3 +14,12 @@ export const archiveLocation = (key: string, url?: string) => (url ? `${key} ${u
 
 /** the object key inside an `upload` or `url` plugin's `location` */
 export const objectKeyOf = (location: string) => location.split(" ", 1)[0]!;
+
+/**
+ * An `npm` plugin's `location`, `<package>@<version>`, into its parts. The
+ * package is not the plugin's name: that has no `@` and may differ entirely.
+ */
+export const npmLocation = (location: string) => {
+	const at = location.lastIndexOf("@");
+	return { name: location.slice(0, at), version: location.slice(at + 1) };
+};
