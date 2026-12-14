@@ -2,6 +2,7 @@ import { cn, Kbd, Modal } from "@fluxify/components";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TbSearch } from "react-icons/tb";
 import { comboLabel } from "../actions/combo";
+import { openInNewTab } from "./href";
 import { filterSpotlightCommands } from "./spotlightFilter";
 import type { SpotlightCategory, SpotlightCommand } from "./types";
 
@@ -65,7 +66,11 @@ export function CanvasSpotlight({
 			e.preventDefault();
 			const selected = filtered[activeIndex];
 			if (selected && !selected.disabled) {
-				selected.onSelect();
+				// Ctrl+Enter on a link opens it in a new tab; anything else is Enter
+				if (e.ctrlKey && selected.href) {
+					onOpenChange(false);
+					openInNewTab(selected.href);
+				} else selected.onSelect();
 			}
 		}
 	};
@@ -213,6 +218,11 @@ export function CanvasSpotlight({
 								<span className="flex items-center gap-1">
 									<Kbd className="px-1 py-0 text-[10px]">↵</Kbd>
 									<span>Select</span>
+								</span>
+								<span className="flex items-center gap-1">
+									<Kbd className="px-1 py-0 text-[10px]">Ctrl</Kbd>
+									<Kbd className="px-1 py-0 text-[10px]">↵</Kbd>
+									<span>New tab</span>
 								</span>
 								<span className="flex items-center gap-1">
 									<Kbd className="px-1 py-0 text-[10px]">Esc</Kbd>

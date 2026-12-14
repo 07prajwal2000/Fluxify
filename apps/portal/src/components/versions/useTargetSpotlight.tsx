@@ -2,6 +2,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { TbFlask, TbGitCommit, TbHistory } from "react-icons/tb";
 import type { CanvasHeaderState } from "@/components/canvas/CanvasWorkbench";
+import { pagePath } from "@/components/canvas/spotlight/href";
 import type { SpotlightCommand } from "@/components/canvas/spotlight/types";
 import {
 	OpenInSandboxDialog,
@@ -87,6 +88,7 @@ export function useTargetSpotlight() {
 
 	function commands(canvas: CanvasHeaderState = NO_CANVAS): SpotlightCommand[] {
 		if (!kind || !id) return [];
+		const history = historyNav(kind, projectId, id);
 		const list: SpotlightCommand[] = [
 			{
 				id: "version-history",
@@ -95,7 +97,8 @@ export function useTargetSpotlight() {
 				category: "Navigation",
 				keywords: ["history", "versions", "revert", "rollback", "production"],
 				icon: <TbHistory size={15} />,
-				onSelect: () => navigate(historyNav(kind, projectId, id) as never),
+				href: pagePath(history.to, history.params),
+				onSelect: () => navigate(history as never),
 			},
 			{
 				id: "commit",

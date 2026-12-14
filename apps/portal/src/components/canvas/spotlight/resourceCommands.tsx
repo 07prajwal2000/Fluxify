@@ -1,4 +1,5 @@
 import { TbBoxMultiple, TbFlask, TbGitFork, TbRoute } from "react-icons/tb";
+import { pagePath } from "./href";
 import type { SpotlightCommand } from "./types";
 import type { SpotlightResources } from "./useSpotlightResources";
 
@@ -29,6 +30,7 @@ export function buildResourceCommands({
 			category: "Resources",
 			keywords: ["goto", "route", route.method, route.path, route.name ?? ""],
 			icon: <TbRoute size={15} />,
+			href: pagePath("/$projectId/canvas/$routeId", { projectId, routeId: route.id }),
 			onSelect: () => {
 				onClose();
 				navigate({
@@ -48,6 +50,7 @@ export function buildResourceCommands({
 			category: "Resources",
 			keywords: ["goto", "workflow", wf.name, wf.description ?? ""],
 			icon: <TbGitFork size={15} />,
+			href: pagePath("/$projectId/workflow-canvas/$workflowId", { projectId, workflowId: wf.id }),
 			onSelect: () => {
 				onClose();
 				navigate({
@@ -67,6 +70,7 @@ export function buildResourceCommands({
 			category: "Resources",
 			keywords: ["goto", "custom", "block", cb.name, cb.label ?? ""],
 			icon: <TbBoxMultiple size={15} />,
+			href: pagePath("/$projectId/custom-block-canvas/$blockId", { projectId, blockId: cb.id }),
 			onSelect: () => {
 				onClose();
 				navigate({
@@ -85,6 +89,7 @@ export function buildResourceCommands({
 			category: "Resources",
 			keywords: ["goto", "sandbox", sb.name],
 			icon: <TbFlask size={15} />,
+			href: pagePath("/$projectId/sandbox-canvas/$sandboxId", { projectId, sandboxId: sb.id }),
 			onSelect: () => {
 				onClose();
 				navigate({

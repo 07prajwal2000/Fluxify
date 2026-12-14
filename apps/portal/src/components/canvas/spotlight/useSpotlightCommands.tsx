@@ -22,7 +22,6 @@ import {
 } from "react-icons/tb";
 import { CustomBlockIcon } from "@/components/customBlocks/IconPicker";
 import { IntegrationVariantIcon } from "@/components/integrations/IntegrationVariantIcon";
-import { withBasePath } from "@/constants/routes";
 import { getTheme, toggleTheme } from "@/lib/theme";
 import { useIntegrationCatalog } from "@/query/integrationsQuery";
 import { useCanEditProject } from "@/store/auth";
@@ -31,6 +30,7 @@ import { type BlockType, blockIcon, pickerBlockCatalogEntries } from "../blocks"
 import { useAddableCustomBlockDefs } from "../blocks/useCustomBlockDefs";
 import { usePluginBlocks } from "../plugins/PluginBlocksContext";
 import { pluginBlockCommands } from "../plugins/pluginSpotlight";
+import { openInNewTab, pagePath } from "./href";
 import { buildResourceCommands } from "./resourceCommands";
 import type { SpotlightCommand } from "./types";
 import { useSpotlightResources } from "./useSpotlightResources";
@@ -47,10 +47,6 @@ export type UseSpotlightCommandsOptions = {
 	/** Page-owned commands (e.g. this target's version history, commit, sandbox) (#739). */
 	extraCommands?: SpotlightCommand[];
 };
-
-/** Leaves the canvas, and any unsaved edits on it, where they are. */
-const openInNewTab = (path: string) =>
-	window.open(withBasePath(path), "_blank", "noopener,noreferrer");
 
 function actionDisabledReason(id: string): string | undefined {
 	switch (id) {
@@ -296,6 +292,7 @@ export function useSpotlightCommands({
 					category: "Navigation",
 					keywords: page.keywords,
 					icon: page.icon,
+					href: pagePath(page.to, { projectId }),
 					onSelect: () => {
 						onClose();
 						navigate({ to: page.to, params: { projectId } } as any);
@@ -309,8 +306,7 @@ export function useSpotlightCommands({
 					navigate({ to, params: { projectId }, search } as any);
 					return;
 				}
-				const query = search ? `?${new URLSearchParams(search)}` : "";
-				openInNewTab(`${to.replace("$projectId", projectId)}${query}`);
+				openInNewTab(pagePath(to, { projectId }, search));
 			};
 
 			const createPages = [
@@ -348,6 +344,7 @@ export function useSpotlightCommands({
 					category: "Navigation",
 					keywords: ["new", "create", "add", page.id, page.label],
 					icon: <TbPlus size={15} />,
+					href: pagePath(page.to, { projectId }),
 					onSelect: () => open(page.to),
 				});
 			}
@@ -360,6 +357,7 @@ export function useSpotlightCommands({
 					category: "Navigation",
 					keywords: ["new", "create", "add", "sandbox", "new sandbox"],
 					icon: <TbPlus size={15} />,
+					href: pagePath("/$projectId/sandboxes", { projectId }),
 					onSelect: () => open("/$projectId/sandboxes"),
 				});
 			}
@@ -371,6 +369,7 @@ export function useSpotlightCommands({
 				category: "Navigation",
 				keywords: ["new", "create", "add", "connect", "integration", "connector"],
 				icon: <TbPlugConnected size={15} />,
+				href: pagePath("/$projectId/integrations/new", { projectId }),
 				onSelect: () => open("/$projectId/integrations/new"),
 			});
 
@@ -393,6 +392,7 @@ export function useSpotlightCommands({
 								size={15}
 							/>
 						),
+						href: pagePath("/$projectId/integrations/new", { projectId }, { group, variant }),
 						onSelect: () => open("/$projectId/integrations/new", { group, variant }),
 					});
 				}
