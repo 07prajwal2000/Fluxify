@@ -4,7 +4,7 @@ import { REGISTRY } from "../packages/registryUrl";
 import type { PluginRecord } from "./repository";
 import { hashFiles, sha256Integrity } from "./sources/integrity";
 import { FETCH_TIMEOUT_MS } from "./sources/limits";
-import { objectKeyOf } from "./sources/location";
+import { npmLocation, objectKeyOf } from "./sources/location";
 import { pluginsRoot, readTree } from "./sources/tree";
 
 /**
@@ -13,7 +13,7 @@ import { pluginsRoot, readTree } from "./sources/tree";
  * only: nothing is re-pended or unloaded here. It never throws; a source that
  * cannot be reached is itself an anomaly.
  */
-type Row = Pick<PluginRecord, "source" | "location" | "integrity" | "version" | "name">;
+type Row = Pick<PluginRecord, "source" | "location" | "integrity" | "version">;
 
 async function checkObject(row: Row) {
 	const bytes = await (await pluginObjects()).get(objectKeyOf(row.location));
@@ -25,18 +25,19 @@ async function checkObject(row: Row) {
 }
 
 async function checkNpm(row: Row) {
-	const res = await fetch(`${REGISTRY}/${row.name.replace("/", "%2f")}`, {
+	const { name } = npmLocation(row.location);
+	const res = await fetch(`${REGISTRY}/${name.replace("/", "%2f")}`, {
 		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 	});
-	if (res.status === 404) return `${row.name} is no longer on the npm registry`;
-	if (!res.ok) return `The registry answered ${res.status} for ${row.name}`;
+	if (res.status === 404) return `${name} is no longer on the npm registry`;
+	if (!res.ok) return `The registry answered ${res.status} for ${name}`;
 	const packument = (await res.json()) as {
 		versions?: Record<string, { dist?: { integrity?: string } }>;
 	};
 	const dist = packument.versions?.[row.version]?.dist;
-	if (!dist) return `${row.name}@${row.version} is no longer on the npm registry`;
+	if (!dist) return `${name}@${row.version} is no longer on the npm registry`;
 	if (dist.integrity !== row.integrity)
-		return `The registry now lists a different hash for ${row.name}@${row.version}`;
+		return `The registry now lists a different hash for ${name}@${row.version}`;
 	return null;
 }
 

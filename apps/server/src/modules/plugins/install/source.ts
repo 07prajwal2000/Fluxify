@@ -6,7 +6,7 @@ import { registryUrl } from "../../packages/registryUrl";
 import { readCapped } from "../sources/download";
 import { hashFiles, sha256Integrity, verifyIntegrity } from "../sources/integrity";
 import { FETCH_TIMEOUT_MS } from "../sources/limits";
-import { objectKeyOf } from "../sources/location";
+import { npmLocation, objectKeyOf } from "../sources/location";
 import { type PluginFiles, untar } from "../sources/tar";
 import { pluginsRoot, readTree } from "../sources/tree";
 
@@ -41,9 +41,7 @@ async function fromObjectStore({ location, integrity }: Source) {
 }
 
 async function fromRegistry({ location, integrity }: Source) {
-	const at = location.lastIndexOf("@");
-	const name = location.slice(0, at);
-	const version = location.slice(at + 1);
+	const { name, version } = npmLocation(location);
 	const signal = () => AbortSignal.timeout(FETCH_TIMEOUT_MS);
 	const packument = await fetch(`${registryUrl()}/${name.replace("/", "%2f")}`, {
 		signal: signal(),

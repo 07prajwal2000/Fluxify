@@ -28,7 +28,6 @@ const bytes = new TextEncoder().encode("tarball");
 const stored = (value: Uint8Array | null) =>
 	spyOn(natsObjects, "pluginObjects").mockResolvedValue({ get: async () => value } as any);
 const row = (over: object) => ({
-	name: "@acme/echo",
 	version: "1.0.0",
 	source: "upload" as const,
 	location: "p/@acme/echo/1.0.0.tgz",
@@ -53,6 +52,16 @@ describe("upload and url", () => {
 
 describe("npm", () => {
 	const npm = row({ source: "npm", location: "@acme/echo@1.0.0", integrity: "sha512-ok" });
+	// the request is for the package in `location`, not the plugin's `@`-less name
+	it.each([
+		["@acme/echo", "/@acme%2fecho"],
+		["fluxify-echo", "/fluxify-echo"],
+	])("asks the registry for package %s", async (pkg, path) => {
+		const request = spyOn(globalThis, "fetch");
+		request.mockClear();
+		await checkSource({ ...npm, location: `${pkg}@1.0.0` });
+		expect(String(request.mock.calls[0]?.[0]).endsWith(path)).toBe(true);
+	});
 	it("is healthy when the registry still lists the same hash", async () => {
 		expect(await checkSource(npm)).toBeNull();
 	});
