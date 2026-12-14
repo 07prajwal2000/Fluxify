@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from "bun:test";
+import { OBSERVABILITY_OPS } from "../integrations/ops/observability";
 import { OpenTelemetryLogs } from "./openTelemetryLogs";
 
 const config = {
@@ -86,5 +87,52 @@ describe("an OpenTelemetry integration with no auth (#1194)", () => {
 	it("still refuses a cfg: credential with no value", () => {
 		const broken = { ...open, credentials: { username: "cfg:MISSING", password: "" } };
 		expect(OpenTelemetryLogs.ExtractConnectionInfo(broken, new Map())).toBeNull();
+	});
+});
+
+describe("signals and format (#1195)", () => {
+	const test = (cfg: object, signal?: string) =>
+		OBSERVABILITY_OPS["observability/Open Telemetry"].test(cfg, {
+			appConfig: new Map(),
+			options: { signal },
+		} as any);
+
+	it("posts an empty JSON batch when the format is json", async () => {
+		const calls = captureFetch(true);
+		await OpenTelemetryLogs.TestConnection({ ...config, format: "json" }, new Map(), "traces");
+		expect(calls[0]!.init.body).toBe('{"resourceSpans":[]}');
+		expect((calls[0]!.init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+	});
+
+	it("probes every signal that is on, and only those", async () => {
+		const calls = captureFetch(true);
+		expect((await test({ ...config, signals: ["logs", "traces"] })).success).toBe(true);
+		expect(calls.map((c) => c.url.split("/v1/")[1]).sort()).toEqual(["logs", "traces"]);
+	});
+
+	it("probes all three when none are set", async () => {
+		const calls = captureFetch(true);
+		await test(config);
+		expect(calls).toHaveLength(3);
+	});
+
+	it("refuses a signal that is turned off", async () => {
+		const calls = captureFetch(true);
+		expect(await test({ ...config, signals: ["traces"] }, "metrics")).toEqual({
+			success: false,
+			error: "This integration has metrics turned off",
+		});
+		expect(calls).toHaveLength(0);
+	});
+
+	it("names the signals that failed", async () => {
+		captureFetch(false);
+		expect((await test({ ...config, signals: ["metrics"] })).error).toBe(
+			"Failed to send metrics to the OpenTelemetry endpoint",
+		);
+	});
+
+	it("rejects a config with every signal off", async () => {
+		expect((await test({ ...config, signals: [] })).success).toBe(false);
 	});
 });

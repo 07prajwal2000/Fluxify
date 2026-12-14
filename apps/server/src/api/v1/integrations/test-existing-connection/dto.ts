@@ -11,7 +11,7 @@ export const requestRouteSchema = z.object({
  * to hit the same path that signal's exporter will.
  */
 export const requestQuerySchema = z.object({
-	signal: z.enum(["logs", "traces", "metrics"]).default("logs"),
+	signal: z.enum(["logs", "traces", "metrics"]).optional(),
 });
 
 export const responseSchema = z.object({

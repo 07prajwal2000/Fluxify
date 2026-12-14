@@ -6,6 +6,8 @@ export type GrpcTlsMode = "none" | "tls" | "mtls";
 /** How to reach an OTLP destination. Everything but `protocol` is gRPC-only. */
 export type OtlpTransport = {
 	protocol?: OtlpProtocol;
+	/** http only; gRPC is always protobuf. Unset is protobuf, OTLP/HTTP's default (#1195). */
+	format?: "protobuf" | "json";
 	/** `none` is plaintext — a local collector on 4317 speaks nothing else */
 	tlsMode?: GrpcTlsMode;
 	/** PEM, already `cfg:`-resolved. Only for a private CA. */

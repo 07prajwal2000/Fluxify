@@ -29,8 +29,8 @@ export async function testIntegrationConnection(
 	group: string,
 	variant: string,
 	config: any,
-	/** which signal to probe; observability only, defaults to logs */
-	signal: OtlpSignal = "logs",
+	/** which signal to probe; observability only, unset probes every signal that is on */
+	signal?: OtlpSignal,
 	timeoutMs = CONNECTION_TEST_TIMEOUT_MS,
 	/** whose app config values `cfg:` references read */
 	env: FluxifyEnv = ADMIN_CONNECTION_ENV,

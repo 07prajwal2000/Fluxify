@@ -229,6 +229,8 @@ export const openAiCompatibleVariantConfigSchema = z.object({
 });
 
 // Observability
+export const OTLP_SIGNALS = ["logs", "metrics", "traces"] as const;
+
 /**
  * Extra headers sent with every OTLP request, for ingestors that key on
  * something other than basic auth — an api key, a tenant id, a dataset name.
@@ -248,6 +250,10 @@ export const openTelemetryVariantConfigSchema = z
 			})
 			.or(z.string()),
 		headers: customHeadersSchema,
+		/** what the endpoint takes (#1195); unset is all three. Drives the integration's tags. */
+		signals: z.array(z.enum(OTLP_SIGNALS)).min(1, "Turn on at least one signal").optional(),
+		/** http only, gRPC is always protobuf; unset is protobuf. Some receivers (Phoenix, Dynatrace) take protobuf alone. */
+		format: z.enum(["protobuf", "json"]).optional(),
 		/** over gRPC baseUrl is the bare channel target, with no `/v1/{signal}` path */
 		protocol: z.enum(["http", "grpc"]).default("http"),
 		/** gRPC only. `none` is plaintext, for a collector without TLS */

@@ -1,4 +1,4 @@
-import { cn, Input, Label } from "@fluxify/components";
+import { Checkbox, cn, Input, Label } from "@fluxify/components";
 import { AppConfigSelector } from "../AppConfigSelector";
 import { HeadersEditor } from "../HeadersEditor";
 import type { ConnectorFormProps } from "./types";
@@ -33,6 +33,9 @@ function Segmented<T extends string>({
 	);
 }
 
+const SIGNALS = { logs: "Logs", metrics: "Metrics", traces: "Traces" } as const;
+type Signal = keyof typeof SIGNALS;
+
 // Loki / OpenTelemetry: baseUrl + Base64-encoded OR username/password credentials,
 // extra headers, and for OpenTelemetry an HTTP or gRPC transport.
 export function ObservabilityForm({
@@ -60,6 +63,13 @@ export function ObservabilityForm({
 	const grpc = supportsGrpc && config.protocol === "grpc";
 	const tlsMode = (config.tlsMode as "none" | "tls" | "mtls" | undefined) ?? "tls";
 	const field = (key: string) => (config[key] as string) ?? "";
+	// unset is all three (#1195)
+	const signals = (config.signals as Signal[] | undefined) ?? (Object.keys(SIGNALS) as Signal[]);
+	const toggle = (signal: Signal, on: boolean) =>
+		setField(
+			"signals",
+			(Object.keys(SIGNALS) as Signal[]).filter((s) => (s === signal ? on : signals.includes(s))),
+		);
 
 	return (
 		<div className="flex flex-col gap-3.5">
@@ -87,6 +97,38 @@ export function ObservabilityForm({
 						options={{ http: "HTTP", grpc: "gRPC" }}
 						value={grpc ? "grpc" : "http"}
 						onChange={(v) => setField("protocol", v)}
+					/>
+				</div>
+			)}
+
+			{supportsGrpc && (
+				<div className="flex flex-col gap-1">
+					<Label>Signals</Label>
+					<div className="flex gap-4">
+						{(Object.keys(SIGNALS) as Signal[]).map((signal) => {
+							const on = signals.includes(signal);
+							return (
+								<Checkbox
+									key={signal}
+									label={SIGNALS[signal]}
+									isSelected={on}
+									// at least one stays on
+									isDisabled={on && signals.length === 1}
+									onChange={(value) => toggle(signal, value)}
+								/>
+							);
+						})}
+					</div>
+				</div>
+			)}
+
+			{supportsGrpc && !grpc && (
+				<div className="flex flex-col gap-1">
+					<Label>Format</Label>
+					<Segmented
+						options={{ protobuf: "Protobuf", json: "JSON" }}
+						value={config.format === "json" ? "json" : "protobuf"}
+						onChange={(v) => setField("format", v)}
 					/>
 				</div>
 			)}

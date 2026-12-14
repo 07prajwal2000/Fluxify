@@ -17,6 +17,8 @@ export const openTelemetryLogsSettings = z.object({
 	headers: z.record(z.string(), z.string()).optional(),
 	/** gRPC takes baseUrl as the channel target — no `/v1/logs` path */
 	protocol: z.enum(["http", "grpc"]).optional(),
+	/** http only; unset is protobuf */
+	format: z.enum(["protobuf", "json"]).optional(),
 	/** gRPC only; PEM values below are already `cfg:`-resolved */
 	tlsMode: z.enum(["none", "tls", "mtls"]).optional(),
 	caCert: z.string().optional(),
@@ -34,11 +36,10 @@ const otlp = () => require("@fluxify/common/otlp") as Otlp;
 
 export type OtlpSignal = "logs" | "traces" | "metrics";
 
-/** An empty batch per signal — accepted and stored by nothing. */
-const EMPTY_OTLP_BODY: Record<OtlpSignal, string> = {
+/** An empty JSON batch per signal — accepted and stored by nothing. In protobuf an empty request is no bytes. */
+const EMPTY_OTLP_JSON: Record<OtlpSignal, string> = {
 	logs: '{"resourceLogs":[]}',
-	// traces are exported as protobuf, where an empty request is no bytes
-	traces: "",
+	traces: '{"resourceSpans":[]}',
 	metrics: '{"resourceMetrics":[]}',
 };
 
@@ -206,16 +207,17 @@ export class OpenTelemetryLogs implements ObservabilityAdapter, AbstractLogger {
 				extracted,
 			);
 		}
+		const json = extracted.format === "json";
 		const headers = {
 			...OpenTelemetryLogs.getHeaders(extracted),
-			"Content-Type": signal === "traces" ? "application/x-protobuf" : "application/json",
+			"Content-Type": json ? "application/json" : "application/x-protobuf",
 		};
 		const url = `${extracted.baseUrl.replace(/\/$/, "")}/v1/${signal}`;
 		try {
 			const result = await fetch(url, {
 				method: "POST",
 				headers,
-				body: EMPTY_OTLP_BODY[signal],
+				body: json ? EMPTY_OTLP_JSON[signal] : "",
 				signal: AbortSignal.timeout(5000),
 			});
 			return result.ok;
@@ -230,6 +232,7 @@ export class OpenTelemetryLogs implements ObservabilityAdapter, AbstractLogger {
 			credentials: string | { username: string; password: string };
 			headers?: Record<string, string>;
 			protocol?: "http" | "grpc";
+			format?: "protobuf" | "json";
 			tlsMode?: "none" | "tls" | "mtls";
 			caCert?: string;
 			clientCert?: string;
@@ -270,6 +273,7 @@ export class OpenTelemetryLogs implements ObservabilityAdapter, AbstractLogger {
 			credentials: typeof credentials === "object" ? credentials : undefined,
 			headers: resolveCustomHeaders(config.headers, appConfig),
 			protocol: config.protocol,
+			format: config.format,
 			tlsMode: config.tlsMode,
 			caCert: resolve(config.caCert),
 			clientCert: resolve(config.clientCert),
