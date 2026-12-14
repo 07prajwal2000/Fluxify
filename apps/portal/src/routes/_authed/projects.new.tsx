@@ -54,7 +54,7 @@ export const Route = createFileRoute("/_authed/projects/new")({
 	component: CreateProjectPage,
 });
 
-type UserRow = { id: string; name: string | null; email: string };
+type UserRow = { id: string; name: string | null; email: string; isSystemAdmin: boolean };
 type Member = { userId: string; role: Role; label: string };
 
 const STEPS = [
@@ -325,6 +325,7 @@ function MembersStep({
 		const term = search.toLowerCase();
 		return all.filter(
 			(user) =>
+				!user.isSystemAdmin &&
 				!added.includes(user.id) &&
 				((user.name?.toLowerCase() ?? "").includes(term) ||
 					user.email.toLowerCase().includes(term)),
@@ -355,6 +356,9 @@ function MembersStep({
 
 	return (
 		<div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_1fr]">
+			<p className="text-xs text-muted sm:col-span-3">
+				System admins aren't listed: they already have access to every project.
+			</p>
 			<section className="flex min-w-0 flex-col rounded-xl border border-border">
 				<header className="flex items-center justify-between border-b border-border px-3 py-2">
 					<h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Available</h3>

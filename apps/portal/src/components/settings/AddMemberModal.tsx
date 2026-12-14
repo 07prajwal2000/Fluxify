@@ -11,6 +11,7 @@ type UserRow = {
 	id: string;
 	name: string | null;
 	email: string;
+	isSystemAdmin: boolean;
 };
 
 export function AddMemberModal({
@@ -46,6 +47,7 @@ export function AddMemberModal({
 		const allUsers = infiniteData.pages.flatMap((page) => page.data) as UserRow[];
 		return allUsers.filter(
 			(user) =>
+				!user.isSystemAdmin &&
 				!existingMembers.includes(user.id) &&
 				((user.name?.toLowerCase() || "").includes(search.toLowerCase()) ||
 					user.email.toLowerCase().includes(search.toLowerCase())),
@@ -114,6 +116,9 @@ export function AddMemberModal({
 								<div className="flex flex-col gap-4">
 									<p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
 										Find a user
+									</p>
+									<p className="text-xs text-muted">
+										System admins aren't listed: they already have access to every project.
 									</p>
 									<Input
 										placeholder="Search by name or email"
