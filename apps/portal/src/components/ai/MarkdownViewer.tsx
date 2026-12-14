@@ -35,13 +35,42 @@ const calloutComponents = Object.fromEntries(
 
 interface MarkdownViewerProps {
 	content: string;
+	/**
+	 * Text someone else wrote (a plugin's README). No `:ref[...]` or callout
+	 * directives, no raw HTML (react-markdown drops it), a remote image is a
+	 * link instead of a request, and a relative link or image is plain text.
+	 */
+	untrusted?: boolean;
 }
 
-export function MarkdownViewer({ content }: MarkdownViewerProps) {
+const isRemote = (url?: string) => /^https?:\/\//i.test(url ?? "");
+
+const untrustedComponents = {
+	a: ({ children, href }: any) =>
+		isRemote(href) ? (
+			<a href={href} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+				{children}
+			</a>
+		) : (
+			<span>{children}</span>
+		),
+	img: ({ src, alt }: any) =>
+		isRemote(src) ? (
+			<a href={src} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+				{alt || "image"} (open image)
+			</a>
+		) : (
+			<span>{alt}</span>
+		),
+};
+
+export function MarkdownViewer({ content, untrusted = false }: MarkdownViewerProps) {
 	return (
 		<div className="w-full min-w-0 text-left text-sm text-foreground/80 leading-relaxed [overflow-wrap:anywhere]">
 			<ReactMarkdown
-				remarkPlugins={[remarkGfm, remarkDirective, remarkDirectiveRehype]}
+				remarkPlugins={
+					untrusted ? [remarkGfm] : [remarkGfm, remarkDirective, remarkDirectiveRehype]
+				}
 				components={
 					{
 						h1: ({ children }: any) => (
@@ -143,9 +172,13 @@ export function MarkdownViewer({ content }: MarkdownViewerProps) {
 								{children}
 							</a>
 						),
-						...calloutComponents,
-						...refComponents,
-						"ai-u": ({ children }: any) => <u>{children}</u>,
+						...(untrusted
+							? untrustedComponents
+							: {
+									...calloutComponents,
+									...refComponents,
+									"ai-u": ({ children }: any) => <u>{children}</u>,
+								}),
 					} as any
 				}
 			>

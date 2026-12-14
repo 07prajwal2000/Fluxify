@@ -101,6 +101,7 @@ export async function registerNpmVersion(
 			registerSourced(projectId, {
 				manifest: valid.manifest,
 				version: valid.version,
+				readme: valid.readme,
 				source: "npm",
 				location: `${name}@${version}`,
 				integrity: entry.integrity,

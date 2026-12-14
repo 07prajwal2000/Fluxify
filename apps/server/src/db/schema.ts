@@ -1456,6 +1456,8 @@ export type PluginLiveVersion = {
 	location: string;
 	manifest: FluxifyManifest;
 	permissions: PluginPermissions | null;
+	/** its README.md, kept so rejecting an upgrade brings the approved version's back */
+	readme?: string | null;
 };
 
 /**
@@ -1483,6 +1485,8 @@ export const pluginsEntity = pgTable(
 		url: text().notNull(),
 		sdkRange: varchar("sdk_range", { length: 64 }).notNull(),
 		manifest: jsonb().$type<FluxifyManifest>().notNull(),
+		/** the package's README.md, size-capped; never sent with the list */
+		readme: text(),
 		approval: pluginApprovalEnum("approval").default("pending").notNull(),
 		approvedBy: varchar("approved_by", { length: 50 }),
 		approvedAt: timestamp("approved_at"),

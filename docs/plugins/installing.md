@@ -53,6 +53,18 @@ The **Folder** tab lists the plugins found in the instance's plugins folder. Pic
 
 If a folder plugin's files change after it was approved, workers refuse the changed copy. Add it again from the Folder tab and approve it.
 
+## The README
+
+If the package has a `README.md` in its root, the plugin page shows it in a **README.md** tab, the first one, so you can read what the plugin does before you approve it. This works the same for all four ways. A plugin without a README has no such tab and opens on **Contents**.
+
+For an upgrade waiting for approval, the tab shows the new version's README.
+
+The README is written by the plugin's author, so Fluxify shows it with care: raw HTML is not shown, pictures from other websites are not loaded (you get a link to open instead), and links to files inside the package appear as plain text. A README longer than 100 KB is cut at that size.
+
+::: info
+Plugins added before this feature have no README on their page until they are added or upgraded again.
+:::
+
 ## Trusted domains
 
 Links only work for hosts on the **trusted domains** list. This is an instance-wide setting, so only an instance admin can change it. The list is empty at first, which means the link way is off.

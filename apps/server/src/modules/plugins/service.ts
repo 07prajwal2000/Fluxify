@@ -50,6 +50,8 @@ export type PluginVersion = {
 	manifest: unknown;
 	/** the package's version (`package.json`); `fluxify.json` carries none */
 	version: string;
+	/** the package's README.md, when it has one */
+	readme?: string | null;
 	source: PluginRecord["source"];
 	location: string;
 	integrity: string;
@@ -96,6 +98,7 @@ export async function registerPluginVersion(projectId: string, version: PluginVe
 		url: manifest.url,
 		sdkRange: manifest.sdk,
 		manifest,
+		readme: version.readme ?? null,
 	};
 	const cycle = cycleWith(await listPluginRows(projectId), manifest);
 	if (cycle) throw new BadRequestError(`Plugin dependencies form a cycle: ${cycle}`);
@@ -110,6 +113,8 @@ export async function registerPluginVersion(projectId: string, version: PluginVe
 		const row = await updatePluginRow(existing.id, {
 			...fields,
 			...existing.live,
+			// a live snapshot taken before READMEs were kept has none
+			readme: existing.live.readme ?? null,
 			approval: "approved",
 			live: null,
 			updatedAt: new Date(),
@@ -126,6 +131,7 @@ export async function registerPluginVersion(projectId: string, version: PluginVe
 					location: existing.location,
 					manifest: existing.manifest,
 					permissions: existing.permissions,
+					readme: existing.readme,
 				}
 			: existing.live;
 	const row = await updatePluginRow(existing.id, {
@@ -185,6 +191,7 @@ export async function rejectPlugin(projectId: string, name: string, caller: Call
 	if (row.approval === "pending" && row.live)
 		return updateAudited(row, {
 			...row.live,
+			readme: row.live.readme ?? null,
 			url: row.live.manifest.url,
 			sdkRange: row.live.manifest.sdk,
 			approval: "approved",
@@ -266,8 +273,26 @@ const withSafeIcons = <R extends PluginRecord>(row: R): R => ({
 	live: row.live && { ...row.live, manifest: withDataIcons(row.live.manifest) },
 });
 
+/**
+ * What an API returns of a row: the READMEs stay out (up to 100 KB each, and
+ * `GET /:name/readme` serves one), `hasReadme` says whether the page has a tab.
+ */
+export const pluginView = <R extends PluginRecord>(row: R) => {
+	const { readme, live, ...rest } = withSafeIcons(row);
+	return {
+		...rest,
+		live: live && (({ readme: _, ...kept }) => kept)(live),
+		hasReadme: Boolean(readme),
+	};
+};
+
 export const listPlugins = async (projectId: string) =>
-	(await listPluginRows(projectId)).map(withSafeIcons);
+	(await listPluginRows(projectId)).map(pluginView);
+
+/** the README of the version the page shows: the pending upgrade's when there is one */
+export const getPluginReadme = async (projectId: string, name: string) => ({
+	readme: (await rowFor(projectId, name)).readme,
+});
 /**
  * With its integration variants (I6), trigger kinds (T2) and dependencies
  * (#899) summarised for the approval page, and `blocked`: where a dependency

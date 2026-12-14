@@ -39,6 +39,15 @@ export const pluginsQuery = {
 				queryFn: () => pluginsService.usage(projectId, name),
 			}),
 	},
+	/** the README of the version on the page; the key holds the integrity, so an upgrade refetches */
+	readme: {
+		useQuery: (projectId: string, name: string, integrity: string) =>
+			useQuery({
+				queryKey: [...pluginsKey(projectId), name, "readme", integrity],
+				queryFn: () => pluginsService.readme(projectId, name),
+				refetchOnWindowFocus: false,
+			}),
+	},
 	upgradePreview: {
 		useQuery: (projectId: string, name: string, enabled: boolean) =>
 			useQuery({

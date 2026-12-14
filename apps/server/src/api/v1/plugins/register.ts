@@ -15,6 +15,7 @@ import {
 	installStatusSchema,
 	listResponseSchema,
 	pluginSchema,
+	readmeSchema,
 	removeResponseSchema,
 	upgradePreviewSchema,
 	usageSchema,
@@ -69,6 +70,20 @@ export default {
 				async (ctx) => ctx.json(await pluginUsedBy(...target(ctx))),
 			);
 		}
+		for (const p of paths("/readme")) {
+			router.get(
+				p,
+				doc(
+					"get-plugin-readme",
+					"The README.md of the plugin version on its page (the pending upgrade's, when there is one); null when the package has none",
+					readmeSchema,
+				),
+				viewer,
+				project,
+				plugin,
+				async (ctx) => ctx.json(await service.getPluginReadme(...target(ctx))),
+			);
+		}
 		for (const p of paths("/upgrade-preview")) {
 			router.get(
 				p,
@@ -92,7 +107,8 @@ export default {
 			),
 			creator,
 			project,
-			async (ctx) => ctx.json(await scanProject(ctx.req.valid("query").projectId)),
+			async (ctx) =>
+				ctx.json((await scanProject(ctx.req.valid("query").projectId)).map(service.pluginView)),
 		);
 		for (const p of paths("/scan")) {
 			router.post(
@@ -105,7 +121,7 @@ export default {
 				creator,
 				project,
 				plugin,
-				async (ctx) => ctx.json(await scanPlugin(...target(ctx))),
+				async (ctx) => ctx.json(service.pluginView(await scanPlugin(...target(ctx)))),
 			);
 		}
 		for (const p of paths("/approve")) {
@@ -122,10 +138,12 @@ export default {
 				validator("json", approveBodySchema, zodErrorCallbackParser),
 				async (ctx) =>
 					ctx.json(
-						await service.approvePlugin(
-							...target(ctx),
-							caller(ctx),
-							ctx.req.valid("json").integrity,
+						service.pluginView(
+							await service.approvePlugin(
+								...target(ctx),
+								caller(ctx),
+								ctx.req.valid("json").integrity,
+							),
 						),
 					),
 			);
@@ -137,7 +155,8 @@ export default {
 				creator,
 				project,
 				plugin,
-				async (ctx) => ctx.json(await service.rejectPlugin(...target(ctx), caller(ctx))),
+				async (ctx) =>
+					ctx.json(service.pluginView(await service.rejectPlugin(...target(ctx), caller(ctx)))),
 			);
 		}
 		for (const p of paths("/environments")) {
@@ -154,7 +173,13 @@ export default {
 				validator("json", environmentsBodySchema, zodErrorCallbackParser),
 				async (ctx) =>
 					ctx.json(
-						await service.setPluginEnvironments(...target(ctx), ctx.req.valid("json"), caller(ctx)),
+						service.pluginView(
+							await service.setPluginEnvironments(
+								...target(ctx),
+								ctx.req.valid("json"),
+								caller(ctx),
+							),
+						),
 					),
 			);
 		}
@@ -169,7 +194,7 @@ export default {
 				viewer,
 				project,
 				plugin,
-				async (ctx) => ctx.json(await service.getPlugin(...target(ctx))),
+				async (ctx) => ctx.json(service.pluginView(await service.getPlugin(...target(ctx)))),
 			);
 			router.delete(
 				p,

@@ -44,6 +44,9 @@ export const pluginsService = {
 	async usage(projectId: string, name: string): Promise<PluginUsage> {
 		return (await httpClient.get(`${base}/${name}/usage`, scoped(projectId))).data;
 	},
+	async readme(projectId: string, name: string): Promise<{ readme: string | null }> {
+		return (await httpClient.get(`${base}/${name}/readme`, scoped(projectId))).data;
+	},
 	async upgradePreview(projectId: string, name: string): Promise<PluginUpgradePreview> {
 		return (await httpClient.get(`${base}/${name}/upgrade-preview`, scoped(projectId))).data;
 	},

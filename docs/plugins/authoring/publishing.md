@@ -76,7 +76,15 @@ The published package must contain `fluxify.json` at its root, which `bun run bu
 
 An upload is the `.tgz` the build wrote. A folder is that archive unpacked into the instance's plugins folder, one subfolder per built plugin ([adding a plugin](/plugins/installing#folder)). Neither involves a registry, so users learn about a new version from you: tell them, and link them to [upgrading](/plugins/upgrading).
 
+## Write a README
+
+Put a `README.md` in the root of your package. Fluxify shows it as the first tab on the plugin's page, so whoever reviews your plugin reads it before approving. Say what the plugin does, what it needs (integrations, App Config keys) and how to set it up.
+
+npm and the build include `README.md` even when `files` in `package.json` does not list it, but a plugin in a **folder** needs the file inside that folder. Keep it under 100 KB (longer is cut). Raw HTML, pictures from other websites and links to files in your package are not shown, so use plain Markdown and full `https://` links.
+
 ## Checklist for a new version
+
+- `README.md` is present and matches this version.
 
 - Every block you removed was deprecated in an earlier version.
 - New params have a `default`, or are optional.
