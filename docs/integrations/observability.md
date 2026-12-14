@@ -19,7 +19,7 @@ Push logs to a Grafana Loki instance.
 Send telemetry to any OpenTelemetry-compatible observability backend over OTLP.
 
 - **Configuration**:
-    - **Signals**: Which of logs, metrics and traces your service accepts. All three are on by default, and at least one must stay on. A signal you turn off is no longer offered when you pick a destination for it, and **Test connection** only checks the signals that are on.
+    - **Signals**: Which of logs, metrics and traces your service accepts. All three are on by default, and at least one must stay on. A signal you turn off is no longer offered when you pick a destination for it, and **Test connection** only checks the signals that are on. You can't turn off a signal while it is in use, as a destination in **Project settings → Telemetry** or in a block's destination field: the save is refused and says where it is used, so pick another destination there first. Nothing is ever sent for a signal that is off.
     - **Format** (HTTP only): **Protobuf** (the default) or **JSON**. Use whichever your service accepts. Some services, like Arize Phoenix, take protobuf only. gRPC always uses protobuf.
     - **Base URL**: The OTLP Logs endpoint of your provider.
     - **Credentials/Base64 Value**: Basic Auth credentials (or API Keys) for your provider. Leave the username and password empty if it needs no authentication.

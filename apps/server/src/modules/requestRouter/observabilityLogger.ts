@@ -1,10 +1,11 @@
 import { createObservabilityLogger } from "@fluxify/adapters";
+import { signalOn } from "@fluxify/adapters/integrations/schemas";
 import { type AbstractLogger, ConsoleLoggerProvider } from "@fluxify/lib";
 import { observabilityIntegrationsCache, ownsIntegration } from "../../loaders/integrationsLoader";
 
 /**
  * The logger for one integration id, or the server console when the id is empty,
- * unknown, or owned by another project. Shared by the JS `logger` api and the
+ * unknown, owned by another project, or has logs turned off. Shared by the JS `logger` api and the
  * cloud logs block so both resolve a destination the same way.
  *
  * The config is spread, never mutated: the cache entry is shared by every
@@ -17,7 +18,8 @@ export function observabilityLoggerFor(
 	routeId: string,
 ): AbstractLogger {
 	const config = observabilityIntegrationsCache[connectionId];
-	if (!ownsIntegration(config, projectId)) {
+	// an integration with logs turned off (#1196) gets nothing
+	if (!ownsIntegration(config, projectId) || !signalOn(config, "logs")) {
 		return new ConsoleLoggerProvider(routeId);
 	}
 	return createObservabilityLogger(config.variant, {

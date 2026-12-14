@@ -19,7 +19,7 @@ Open **Project settings → Telemetry** to choose an observability integration f
 | **Traces** | The work performed during a route run, useful for following latency and failures. | Only for routes where tracing is enabled. |
 | **Metrics** | Route request counts and durations. | Alongside recorded traced runs. |
 
-You can use a different destination for each signal, or leave a signal unset. When no logs destination is selected, logs fall back to the server console. When traces or metrics are unset, Fluxify does not export them.
+You can use a different destination for each signal, or leave a signal unset. Each list only offers integrations that take that signal: an Open Telemetry integration with metrics turned off is not offered as the metrics destination, and is refused if chosen. When no logs destination is selected, logs fall back to the server console. When traces or metrics are unset, Fluxify does not export them.
 
 ## Tracing and cost
 

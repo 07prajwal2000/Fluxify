@@ -54,7 +54,11 @@ export default async function handleRequest(
 			key === "settings.ai.loggerConnectionId" ||
 			key.startsWith("settings.telemetry."))
 	) {
-		const connectionTest = await testConnectionFn(key as ProjectSettingsKeyType, finalValue);
+		const connectionTest = await testConnectionFn(
+			key as ProjectSettingsKeyType,
+			finalValue,
+			projectId,
+		);
 		if (!connectionTest.success) {
 			throw new BadRequestError(connectionTest.message);
 		}

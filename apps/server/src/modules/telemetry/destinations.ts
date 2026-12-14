@@ -1,4 +1,5 @@
 import { createObservabilityLogger, integrationRegistry } from "@fluxify/adapters";
+import { signalOn } from "@fluxify/adapters/integrations/schemas";
 import { type Context, withCtxIntegrations } from "@fluxify/blocks";
 import { logger } from "@fluxify/common";
 import {
@@ -123,13 +124,14 @@ const SETTING_KEYS = {
 	metrics: ["settings.telemetry.metricsConnectionId"],
 } as const;
 
-/** the integration id the project's settings name for `signal`; "" when none */
+/**
+ * The integration id the project's settings name for `signal`; "" when none, or
+ * when that integration has the signal turned off (#1196): nothing is sent then.
+ */
 export function telemetryConnectionId(projectId: string, signal: TelemetrySignal) {
 	const settings = projectSettingsCache[projectId] as Record<string, string> | undefined;
-	for (const key of SETTING_KEYS[signal]) {
-		if (settings?.[key]) return settings[key];
-	}
-	return "";
+	const id = SETTING_KEYS[signal].map((key) => settings?.[key]).find(Boolean) ?? "";
+	return id && signalOn(observabilityIntegrationsCache[id], signal) ? id : "";
 }
 
 /**

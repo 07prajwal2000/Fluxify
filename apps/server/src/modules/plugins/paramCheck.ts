@@ -14,7 +14,7 @@ import { integrationsEntity } from "../../db/schema";
 
 type IntegrationParam = Extract<Param, { type: "integration" }>;
 export type ParamOwner = { label: string; granted: readonly string[] };
-/** `tags`: the variant's, from the registry */
+/** `tags`: the variant's, from the registry, narrowed by the integration's saved signals */
 export type Found = { name: string; group: string; variant: string; tags: readonly string[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,6 +33,7 @@ export async function projectIntegration(
 			name: integrationsEntity.name,
 			group: integrationsEntity.group,
 			variant: integrationsEntity.variant,
+			config: integrationsEntity.config,
 		})
 		.from(integrationsEntity)
 		.where(eq(integrationsEntity.id, id))
@@ -40,7 +41,8 @@ export async function projectIntegration(
 	if (!row || (row.projectId ?? projectId) !== projectId) return undefined;
 	const group = row.group ?? "";
 	const variant = row.variant ?? "";
-	const tags = integrationRegistry.tags(group, variant, projectId);
+	// the saved config's: an OTLP integration with traces off is not tagged traces (#1196)
+	const tags = integrationRegistry.tags(group, variant, projectId, row.config);
 	return { name: row.name ?? id, group, variant, tags };
 }
 

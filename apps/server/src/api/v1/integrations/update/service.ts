@@ -14,6 +14,7 @@ import { redactIntegration } from "../mcp-oauth/store";
 import { variantConfigSchema } from "../variants/service";
 import type { requestBodySchema, responseSchema } from "./dto";
 import { getIntegrationById, integrationExistByName, updateIntegration } from "./repository";
+import { assertSignalsInUse } from "./signalUsage";
 
 export default async function handleRequest(
 	projectId: string,
@@ -39,6 +40,8 @@ export default async function handleRequest(
 				tx,
 			);
 		}
+		if (integration.group === "observability")
+			await assertSignalsInUse(projectId, id, [body.config, body.devConfig], tx);
 		const updatedIntegration = await updateIntegration(
 			projectId,
 			id,

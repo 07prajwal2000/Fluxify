@@ -231,6 +231,12 @@ export const openAiCompatibleVariantConfigSchema = z.object({
 // Observability
 export const OTLP_SIGNALS = ["logs", "metrics", "traces"] as const;
 
+/** whether an observability config takes `signal` (#1196): only a saved `signals` list turns one off */
+export function signalOn(config: unknown, signal: string) {
+	const signals = (config as { signals?: unknown } | null | undefined)?.signals;
+	return !Array.isArray(signals) || signals.includes(signal);
+}
+
 /**
  * Extra headers sent with every OTLP request, for ingestors that key on
  * something other than basic auth — an api key, a tenant id, a dataset name.

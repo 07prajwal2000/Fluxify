@@ -4,7 +4,7 @@ import {
 	OWNER_KEY,
 } from "../../loaders/integrationsLoader";
 import { hydrateProjectSettings } from "../../loaders/projectSettingsLoader";
-import { exportTraceRun, resolveDestination } from "./destinations";
+import { exportTraceRun, resolveDestination, telemetryConnectionId } from "./destinations";
 
 const PROJECT = "project-telemetry";
 const OTHER = "project-other";
@@ -21,6 +21,7 @@ hydrateIntegrations(PROJECT, {
 hydrateIntegrations(OTHER, {
 	observability: {
 		"otel-foreign": { baseUrl: "http://foreign.test", [OWNER_KEY]: OTHER },
+		"otel-traces": { baseUrl: "http://phoenix.test", signals: ["traces"], [OWNER_KEY]: OTHER },
 	},
 });
 
@@ -49,6 +50,19 @@ describe("resolveDestination", () => {
 		});
 
 		expect(resolveDestination(PROJECT, "traces")).toBeNull();
+	});
+});
+
+describe("telemetryConnectionId", () => {
+	it("names nothing for a signal the integration has off (#1196)", () => {
+		hydrateProjectSettings(OTHER, {
+			"settings.telemetry.tracesConnectionId": "otel-traces",
+			"settings.telemetry.metricsConnectionId": "otel-traces",
+		});
+
+		expect(telemetryConnectionId(OTHER, "traces")).toBe("otel-traces");
+		expect(telemetryConnectionId(OTHER, "metrics")).toBe("");
+		expect(resolveDestination(OTHER, "metrics")).toBeNull();
 	});
 });
 

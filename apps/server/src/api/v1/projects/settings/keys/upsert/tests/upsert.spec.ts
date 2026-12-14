@@ -104,6 +104,7 @@ describe("upsert project settings service", () => {
 		expect(connection.testConnectionFn).toHaveBeenCalledWith(
 			"settings.ai.agentConnectionId",
 			validUuid,
+			projectId,
 		);
 		expect(repository.upsertProjectSettingKey).toHaveBeenCalledWith(
 			projectId,
